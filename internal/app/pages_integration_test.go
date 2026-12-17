@@ -324,8 +324,28 @@ func TestDecidingOnThePage(t *testing.T) {
 		if p.status != http.StatusUnprocessableEntity {
 			t.Fatalf("want 422, got %d", p.status)
 		}
-		p.mustContain(t, "A reason is required because you chose against the recommendation", `aria-invalid="true"`, "Awaiting decision")
+		p.mustContain(t, "Reason is required unless you follow an approve or dispute recommendation", `aria-invalid="true"`, "Awaiting decision")
 		p.mustNotContain(t, "<html")
+	})
+
+	t.Run("a reason that is too long is not called missing", func(t *testing.T) {
+		id := triagedCase(t, app, "approve")
+		p := browse(t, app, "/cases/"+id+"/decision", session, url.Values{"decision": {"dispute"}, "reason": {strings.Repeat("x", 2001)}}, htmx...)
+		if p.status != http.StatusUnprocessableEntity {
+			t.Fatalf("want 422, got %d", p.status)
+		}
+		p.mustContain(t, "Reason must be at most 2000 characters")
+		p.mustNotContain(t, "is required")
+	})
+
+	// The browser's own limit counts a line break as one character, but a form sends two.
+	t.Run("a line break counts as one character", func(t *testing.T) {
+		id := triagedCase(t, app, "approve")
+		reason := strings.Repeat("x", 999) + "\r\n" + strings.Repeat("y", 1000)
+		p := browse(t, app, "/cases/"+id+"/decision", session, url.Values{"decision": {"dispute"}, "reason": {reason}})
+		if p.status != http.StatusSeeOther {
+			t.Fatalf("want 2,000 characters accepted, got %d", p.status)
+		}
 	})
 
 	t.Run("following the recommendation needs no reason", func(t *testing.T) {

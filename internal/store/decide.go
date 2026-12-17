@@ -27,7 +27,7 @@ const (
 	DecideDispute Decision = "dispute"
 )
 
-// MaxReasonLength is in characters.
+// MaxReasonLength is in characters. A line break is one.
 const MaxReasonLength = 2000
 
 var (
@@ -57,7 +57,9 @@ func (s *Store) Decide(ctx context.Context, caseID string, by Reviewer, decision
 	default:
 		return "", InvalidDecisionError{"decision", "must be approve or dispute"}
 	}
-	reason = strings.TrimSpace(reason)
+	// Browsers count a line break as one character and then send two, so a reason that fits
+	// the form would be too long here.
+	reason = strings.TrimSpace(strings.ReplaceAll(reason, "\r\n", "\n"))
 	if utf8.RuneCountInString(reason) > MaxReasonLength {
 		return "", InvalidDecisionError{"reason", fmt.Sprintf("must be at most %d characters", MaxReasonLength)}
 	}
