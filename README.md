@@ -30,6 +30,11 @@ curl localhost:8090/v1/cases      # recent cases
 
 Add `"exception_report":"Two pallets arrived crushed."` to see what is read from a report.
 
+The same cases can be read in a browser at http://localhost:8090. Each case page shows the
+rule flags, the exception report with the quoted clause marked, the recommendation, the
+audit history and the estimated cost of model calls. It updates by itself while triage
+runs. A reviewer who logs in on the page can decide the case there.
+
 To have Gemini read the reports instead of the fake extractor, set the key in the environment only:
 
 ```bash
@@ -37,9 +42,9 @@ read -rs GEMINI_API_KEY && export GEMINI_API_KEY
 EXTRACTOR=gemini make up
 ```
 
-Every call is recorded with its attempt, outcome, tokens, latency and cost. The cost is an estimate at list price, even on the free tier. Before each call its worst case is set aside from a daily budget ($0.50 unless `LLM_DAILY_BUDGET_CENTS` says otherwise), so simultaneous calls cannot exceed it. After a timeout the provider may still bill, so the worst case stays counted. When a report cannot be read, the case goes to a reviewer with the reason. [.env.example](.env.example) lists all settings.
+Every call is recorded with its attempt, outcome, tokens, latency and cost. The cost is an estimate at list price, even on the free tier. Before each call its worst case is set aside from a daily budget ($0.50 unless `LLM_DAILY_BUDGET_CENTS` says otherwise), so simultaneous calls cannot exceed it. After a timeout the provider may still bill, so the worst case stays counted. When a report cannot be read, the case goes to a reviewer with the reason. [.env.example](.env.example) lists all settings, including `GEMINI_BASE_URL`, and `make up` passes each one on from the environment or `.env`.
 
-Create a reviewer, log in and decide the case. Only an operator can create reviewers, because it needs the owner connection:
+Create a reviewer, then log in and decide the case on its page or with the API below. Only an operator can create reviewers, because it needs the owner connection:
 
 ```bash
 read -rs REVIEWER_PASSWORD && export REVIEWER_PASSWORD   # at least 12 characters

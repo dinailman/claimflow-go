@@ -71,8 +71,7 @@ var reportTag = regexp.MustCompile(`(?i)<\s*/?\s*exception_report\s*>`)
 
 // requestBody asks for one report to be read. Tags inside it are replaced, not removed:
 // removing one could join the text around it into another. So a report cannot close its own
-// tags, but the
-// tags are only a hint to the model. What keeps a hostile report harmless is that its
+// tags, but the tags are only a hint to the model. What keeps a hostile report harmless is that its
 // answer is checked, and that policy and a reviewer decide.
 func requestBody(report string) []byte {
 	var body bytes.Buffer
