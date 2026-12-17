@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/dinailman/claimflow-go/internal/apptest"
+	"github.com/dinailman/claimflow-go/internal/testdb"
 )
 
 func TestOperatorCreatesAReviewer(t *testing.T) {
@@ -52,8 +53,7 @@ func TestOperatorCreatesAReviewer(t *testing.T) {
 
 // Seeding writes reference data as the owner. It has no use for the service's role.
 func TestSeedNeedsOnlyTheOwnerConnection(t *testing.T) {
-	app := apptest.Start(t, nil)
-	env := map[string]string{"OWNER_DATABASE_URL": app.DB.OwnerURL}
+	env := map[string]string{"OWNER_DATABASE_URL": testdb.New(t).OwnerURL}
 	if err := run(t.Context(), []string{"seed"}, func(k string) string { return env[k] }, strings.NewReader(""), io.Discard); err != nil {
 		t.Fatal(err)
 	}
