@@ -2,6 +2,8 @@ package config
 
 import (
 	"log/slog"
+	"os"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -74,6 +76,33 @@ func TestLoadServerWithGemini(t *testing.T) {
 			t.Errorf("%s: want an error about %s, got %v", name, tt.want, err)
 		} else if strings.Contains(err.Error(), key) {
 			t.Errorf("%s: the error repeats the key", name)
+		}
+	}
+}
+
+// Every setting the service reads must be documented, and `make up` must pass it on:
+// otherwise changing it does nothing, without a word.
+func TestEverySettingIsDocumentedAndReachesTheContainer(t *testing.T) {
+	read := map[string]bool{}
+	_, _ = LoadServer(func(name string) string { read[name] = true; return "" })
+	if len(read) < 10 {
+		t.Fatalf("want the settings listed, got %v", read)
+	}
+	example, err := os.ReadFile("../../.env.example")
+	if err != nil {
+		t.Fatal(err)
+	}
+	compose, err := os.ReadFile("../../docker-compose.yml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, app, _ := strings.Cut(string(compose), "\n  app:\n")
+	for name := range read {
+		if !regexp.MustCompile(`(?m)^(# )?` + name + `=`).Match(example) {
+			t.Errorf(".env.example does not list %s", name)
+		}
+		if !regexp.MustCompile(`(?m)^ +` + name + `:`).MatchString(app) {
+			t.Errorf("docker-compose.yml does not pass on %s", name)
 		}
 	}
 }

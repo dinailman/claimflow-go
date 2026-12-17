@@ -40,11 +40,26 @@ services:
     <<: *app
     environment:
       DATABASE_URL: *app_url
-      PORT: "8090"
-      EXTRACTOR: ${EXTRACTOR:-fake}
-      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
-    ports: ["127.0.0.1:8090:8090"]
-    stop_grace_period: 30s # longer than SHUTDOWN_TIMEOUT
+      PORT: "8090" # inside the container; PORT in the environment or .env changes the published one
+      # A name without a value is passed on from the environment or .env. If it is set in
+      # neither, the service uses its default.
+      LOG_LEVEL:
+      TRIAGE_WORKERS:
+      TRIAGE_LEASE:
+      TRIAGE_MAX_ATTEMPTS:
+      TRIAGE_RETRY_DELAY:
+      SHUTDOWN_TIMEOUT:
+      CLIENT_IP_HEADER:
+      REPORT_MAX_CHARS:
+      OVERCHARGE_TOLERANCE_BPS:
+      EXTRACTOR:
+      GEMINI_API_KEY:
+      GEMINI_MODEL:
+      GEMINI_BASE_URL:
+      LLM_TIMEOUT:
+      LLM_DAILY_BUDGET_CENTS:
+    ports: ["127.0.0.1:${PORT:-8090}:8090"]
+    stop_grace_period: 30s # longer than the default SHUTDOWN_TIMEOUT; raise both together
     depends_on:
       seed: { condition: service_completed_successfully }
 
