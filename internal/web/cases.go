@@ -78,9 +78,9 @@ type reportView struct {
 
 // decidedView is the decision as the audit history recorded it.
 type decidedView struct {
-	By, Reason, Choice string
-	Override           bool
-	At                 time.Time
+	Actor, Reason, Choice string
+	Override              bool
+	At                    time.Time
 }
 
 // formView carries what the decision form needs to show again after a refusal.
@@ -120,7 +120,7 @@ func (p *Pages) buildCase(r *http.Request, id string, form formView) (caseView, 
 	}
 	if i := slices.IndexFunc(c.AuditHistory, func(e store.AuditEvent) bool { return e.Kind == "decided" }); i >= 0 {
 		e := c.AuditHistory[i]
-		v.Decided = &decidedView{At: e.OccurredAt, By: actorLabel(e.Actor)}
+		v.Decided = &decidedView{At: e.OccurredAt, Actor: e.Actor}
 		v.Decided.Reason, _ = e.Detail["reason"].(string)
 		v.Decided.Choice, _ = e.Detail["decision"].(string)
 		v.Decided.Override, _ = e.Detail["override"].(bool)
@@ -173,6 +173,7 @@ func (p *Pages) decide(w http.ResponseWriter, r *http.Request) {
 	_, err = p.store.Decide(r.Context(), id, reviewer, store.Decision(r.PostFormValue("decision")), form.Reason)
 
 	status := http.StatusOK
+	alreadyDecided := errors.Is(err, store.ErrAlreadyDecided)
 	invalid, isInvalid := errors.AsType[store.InvalidDecisionError](err)
 	switch {
 	case err == nil:
@@ -184,9 +185,9 @@ func (p *Pages) decide(w http.ResponseWriter, r *http.Request) {
 	case errors.Is(err, store.ErrUnknownCase):
 		p.caseFailure(w, r, err)
 		return
-	case errors.Is(err, store.ErrAlreadyDecided):
+	case alreadyDecided:
 		status = http.StatusConflict
-		form = formView{Notice: "Someone else decided this case while you were reading it. Their decision is shown and cannot be changed."}
+		form = formView{} // the notice depends on who decided, which is read below
 	case errors.Is(err, store.ErrNotTriaged):
 		status = http.StatusConflict
 		form.Notice = "This case has not finished triage, so it cannot be decided yet."
@@ -203,6 +204,13 @@ func (p *Pages) decide(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		p.caseFailure(w, r, err)
 		return
+	}
+	if alreadyDecided && v.Decided != nil {
+		v.Form.Notice = "Someone else decided this case while you were reading it. Their decision is shown and cannot be changed."
+		// Likely a second try, after the answer to the first was lost.
+		if v.Decided.Actor == reviewer.Actor() {
+			v.Form.Notice = "You already decided this case. Your first decision is shown and cannot be changed."
+		}
 	}
 	if isHTMX(r) {
 		p.render(w, status, "case", "live", v)

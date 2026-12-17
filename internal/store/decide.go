@@ -101,8 +101,7 @@ func (s *Store) Decide(ctx context.Context, caseID string, by Reviewer, decision
 		}
 		return recordEvent(ctx, tx, caseID, AuditEvent{
 			Kind: "decided", FromStatus: AwaitingDecision, ToStatus: final,
-			// Prefixed, so that no username can pass for the worker or the API.
-			Actor: "reviewer:" + by.Username,
+			Actor: by.Actor(),
 			Detail: map[string]any{
 				"recommendation": recommendation,
 				"decision":       decision,

@@ -392,6 +392,20 @@ func TestDecidingOnThePage(t *testing.T) {
 		p.mustNotContain(t, "Reviewer ana")
 	})
 
+	// This is what a reviewer does after the answer to a decision was lost on the way.
+	t.Run("deciding again is told that the first decision counts", func(t *testing.T) {
+		id := triagedCase(t, app, "approve")
+		browse(t, app, "/cases/"+id+"/decision", session, url.Values{"decision": {"approve"}}, htmx...)
+
+		p := browse(t, app, "/cases/"+id+"/decision", session, url.Values{"decision": {"approve"}}, htmx...)
+
+		if p.status != http.StatusConflict {
+			t.Fatalf("want 409, got %d", p.status)
+		}
+		p.mustContain(t, "You already decided this case", "Approved", "Reviewer ana")
+		p.mustNotContain(t, "Someone else")
+	})
+
 	t.Run("logged out, a decision goes to the login page", func(t *testing.T) {
 		id := triagedCase(t, app, "approve")
 		p := browse(t, app, "/cases/"+id+"/decision", nil, url.Values{"decision": {"approve"}})

@@ -21,6 +21,10 @@ type Reviewer struct {
 	Username string
 }
 
+// Actor is how the audit history names the reviewer. The prefix keeps any username from
+// passing for the worker or the API.
+func (r Reviewer) Actor() string { return "reviewer:" + r.Username }
+
 // CreateReviewer adds an account. It connects as the owner because the running service
 // has no permission to create reviewers.
 func CreateReviewer(ctx context.Context, ownerURL, username, passwordHash string) error {
