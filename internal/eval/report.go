@@ -35,8 +35,8 @@ func (s Scores) Markdown() string {
 	line("| Fell back to manual review | %s |", share(Result.fellBack))
 	line("| Latency, p50 | %s |", s.latency(50).Round(time.Millisecond))
 	line("| Latency, p95 | %s |", s.latency(95).Round(time.Millisecond))
-	line("| Estimated cost per case | %s |", dollars(s.costMicroUSD()/int64(n)))
-	line("| Estimated cost of all cases | %s |\n", dollars(s.costMicroUSD()))
+	line("| Estimated cost per case | %s |", microDollars(s.costMicroUSD()/int64(n)))
+	line("| Estimated cost of all cases | %s |\n", microDollars(s.costMicroUSD()))
 
 	line("How to read this:\n")
 	line("- Every measure counts all %d cases. An answer that the service could not use is wrong in each of them.", n)
@@ -141,7 +141,7 @@ func code(text string) string {
 	return "`" + strings.NewReplacer("`", "'", "|", `\|`).Replace(text) + "`"
 }
 
-// dollars shows millionths of a dollar.
-func dollars(microUSD int64) string {
+// microDollars shows millionths of a dollar.
+func microDollars(microUSD int64) string {
 	return fmt.Sprintf("$%d.%06d", microUSD/1_000_000, microUSD%1_000_000)
 }

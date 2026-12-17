@@ -50,7 +50,7 @@ func (l Live) Run(ctx context.Context, cases []Case) error {
 	if len(pending) == 0 {
 		return nil
 	}
-	fmt.Fprintf(l.Log, "Estimated worst-case cost at list price: %s, if every request used all its tokens and was billed %d times.\n", dollars(worstCase), maxAttempts)
+	fmt.Fprintf(l.Log, "Estimated worst-case cost at list price: %s, if every request used all its tokens and was billed %d times.\n", microDollars(worstCase), maxAttempts)
 	fmt.Fprintf(l.Log, "One request every %v, so at least %v. Rate limits make it slower.\n", l.Pace, time.Duration(len(pending)-1)*l.Pace)
 
 	p := &pacer{pace: l.Pace}

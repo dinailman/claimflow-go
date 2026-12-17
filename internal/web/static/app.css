@@ -67,8 +67,8 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .
 .panel { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 1rem 1.25rem; margin: 1rem 0; }
 .grid2 { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr)); }
 .grid2 .panel { margin: 0; }
-.verdict { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr)); margin: 1rem 0; }
-.verdict .panel { margin: 0; }
+.outcome { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr)); margin: 1rem 0; }
+.outcome .panel { margin: 0; }
 /* The two panels differ in line style as well as colour: dashed for a suggestion, solid for a decision. */
 .suggestion { border: 2px dashed var(--accent); }
 .decision { border: 2px solid var(--text); }
