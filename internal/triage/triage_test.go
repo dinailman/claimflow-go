@@ -106,44 +106,185 @@ func TestOverchargeToleranceIsConfigurable(t *testing.T) {
 	}
 }
 
-func TestRecommendation(t *testing.T) {
-	const report = "Two pallets arrived crushed."
+const report = "Two pallets arrived crushed. The driver came two days late."
+
+// claims quotes the report correctly and is sure of itself.
+func claims(category string) *triage.Claims {
+	return &triage.Claims{Category: category, QuotedClause: "Two pallets arrived crushed", Confidence: 0.9}
+}
+
+func TestRecommendationWithoutReport(t *testing.T) {
+	tests := []struct {
+		name  string
+		flags []triage.FlagKind
+		want  triage.Recommendation
+	}{
+		{"nothing wrong", nil, "approve"},
+		{"exact duplicate", []triage.FlagKind{"exact_duplicate"}, "dispute"},
+		{"suspected duplicate", []triage.FlagKind{"suspected_duplicate"}, "manual_review"},
+		{"unconfirmed delivery", []triage.FlagKind{"delivery_unconfirmed"}, "manual_review"},
+		{"overcharge", []triage.FlagKind{"overcharge"}, "dispute"},
+		{"late delivery", []triage.FlagKind{"late_delivery"}, "dispute"},
+
+		{"exact duplicate outranks unconfirmed delivery", []triage.FlagKind{"delivery_unconfirmed", "exact_duplicate"}, "dispute"},
+		{"suspected duplicate outranks overcharge", []triage.FlagKind{"overcharge", "suspected_duplicate"}, "manual_review"},
+		{"suspected duplicate outranks late delivery", []triage.FlagKind{"late_delivery", "suspected_duplicate"}, "manual_review"},
+		{"unconfirmed delivery outranks overcharge", []triage.FlagKind{"overcharge", "delivery_unconfirmed"}, "manual_review"},
+		{"overcharge and late delivery", []triage.FlagKind{"overcharge", "late_delivery"}, "dispute"},
+
+		{"unrecognised flag", []triage.FlagKind{"new_rule"}, "manual_review"},
+		{"unrecognised flag beside an overcharge", []triage.FlagKind{"overcharge", "new_rule"}, "manual_review"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var flags []triage.Flag
+			for _, kind := range tt.flags {
+				flags = append(flags, triage.Flag{Kind: kind})
+			}
+			got, reason := triage.Recommend(clean(), flags, nil)
+			if got != tt.want || reason == "" {
+				t.Errorf("got %q because %q, want %q with a reason", got, reason, tt.want)
+			}
+		})
+	}
+}
+
+func TestRecommendationWithReport(t *testing.T) {
+	overcharged := func(in *triage.Input) { in.InvoiceCents = 200000 }
 	tests := []struct {
 		name   string
-		flags  []triage.FlagKind
-		report string
+		change func(*triage.Input)
 		want   triage.Recommendation
 	}{
-		{"nothing wrong", nil, "", "approve"},
-		{"exact duplicate", []triage.FlagKind{"exact_duplicate"}, "", "dispute"},
-		{"suspected duplicate", []triage.FlagKind{"suspected_duplicate"}, "", "manual_review"},
-		{"unconfirmed delivery", []triage.FlagKind{"delivery_unconfirmed"}, "", "manual_review"},
-		{"overcharge", []triage.FlagKind{"overcharge"}, "", "dispute"},
-		{"late delivery", []triage.FlagKind{"late_delivery"}, "", "dispute"},
-		{"unread report", nil, report, "manual_review"},
+		{"damage", func(in *triage.Input) { in.Claims = claims("damage") }, "dispute"},
+		{"shortage", func(in *triage.Input) { in.Claims = claims("shortage") }, "dispute"},
+		{"unauthorized charge", func(in *triage.Input) { in.Claims = claims("unauthorized_charge") }, "dispute"},
+		{"late delivery that the booking confirms", func(in *triage.Input) { in.Claims, in.DeliveredOn = claims("late_delivery"), dateOrNil(12) }, "dispute"},
+		{"late delivery but the booking says on time", func(in *triage.Input) { in.Claims = claims("late_delivery") }, "manual_review"},
+		{"late delivery but on time, overcharged", func(in *triage.Input) { overcharged(in); in.Claims = claims("late_delivery") }, "manual_review"},
+		{"damage, delivery unconfirmed", func(in *triage.Input) { in.Claims, in.DeliveredOn = claims("damage"), nil }, "manual_review"},
+		{"damage, booking already invoiced", func(in *triage.Input) { in.Claims, in.SameBooking.ID = claims("damage"), "case-1" }, "manual_review"},
+		{"other", func(in *triage.Input) { in.Claims = claims("other") }, "manual_review"},
+		{"other, overcharged", func(in *triage.Input) { overcharged(in); in.Claims = claims("other") }, "manual_review"},
+		{"confidence of exactly 0.7", func(in *triage.Input) { in.Claims = claims("damage"); in.Claims.Confidence = 0.7 }, "dispute"},
+		{"confidence below 0.7", func(in *triage.Input) { overcharged(in); in.Claims = claims("damage"); in.Claims.Confidence = 0.69 }, "manual_review"},
+		{"invented quote", func(in *triage.Input) {
+			overcharged(in)
+			in.Claims = claims("damage")
+			in.Claims.QuotedClause = "ten pallets lost"
+		}, "manual_review"},
+		{"failed, overcharged", func(in *triage.Input) { overcharged(in); in.ExtractionFailure = "Timed out." }, "manual_review"},
+		{"nobody read the report", func(*triage.Input) {}, "manual_review"},
+		{"zero claims", func(in *triage.Input) { in.Claims = &triage.Claims{} }, "manual_review"},
+		{"exact duplicate, other", func(in *triage.Input) { in.Claims, in.SameNumber.ID = claims("other"), "case-1" }, "dispute"},
+		{"exact duplicate, nobody read the report", func(in *triage.Input) { in.SameNumber.ID = "case-1" }, "dispute"},
+		{"claims about a report that does not exist", func(in *triage.Input) { in.ExceptionReport, in.Claims = "", claims("damage") }, "manual_review"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			in := clean()
+			in.ExceptionReport = report
+			tt.change(&in)
+			got := rules.Assess(in)
+			if got.Recommendation != tt.want || got.Reason == "" {
+				t.Errorf("got %+v, want %q with a reason", got, tt.want)
+			}
+			if in.ExceptionReport != "" && got.Extraction == nil {
+				t.Error("want every report to have an extraction, even a failed one")
+			}
+		})
+	}
+}
 
-		{"exact duplicate outranks unconfirmed delivery", []triage.FlagKind{"delivery_unconfirmed", "exact_duplicate"}, "", "dispute"},
-		{"exact duplicate outranks an unread report", []triage.FlagKind{"exact_duplicate"}, report, "dispute"},
-		{"unread report outranks overcharge", []triage.FlagKind{"overcharge"}, report, "manual_review"},
-		{"suspected duplicate outranks overcharge", []triage.FlagKind{"overcharge", "suspected_duplicate"}, "", "manual_review"},
-		{"suspected duplicate outranks late delivery", []triage.FlagKind{"late_delivery", "suspected_duplicate"}, "", "manual_review"},
-		{"unconfirmed delivery outranks overcharge", []triage.FlagKind{"overcharge", "delivery_unconfirmed"}, "", "manual_review"},
-		{"overcharge and late delivery", []triage.FlagKind{"overcharge", "late_delivery"}, "", "dispute"},
+// Recommend can be called without Assess, so it must not trust a missing or empty extraction.
+func TestRecommendDistrustsIncompleteExtractions(t *testing.T) {
+	withReport := clean()
+	withReport.ExceptionReport = report
+	verified := triage.Extraction{Category: "damage", QuotedClause: "crushed", QuoteVerified: true, Confidence: 0.9}
+	nan, unknown, failed := verified, verified, verified
+	nan.Confidence = math.NaN()
+	unknown.Category = "theft"
+	failed.FailureReason = "Timed out."
+	for name, tt := range map[string]struct {
+		in triage.Input
+		ex *triage.Extraction
+	}{
+		"missing":          {withReport, nil},
+		"zero":             {withReport, &triage.Extraction{}},
+		"NaN confidence":   {withReport, &nan},
+		"unknown category": {withReport, &unknown},
+		"failed":           {withReport, &failed},
+		"without a report": {clean(), &verified},
+	} {
+		if got, _ := triage.Recommend(tt.in, nil, tt.ex); got != "manual_review" {
+			t.Errorf("%s: got %q", name, got)
+		}
+	}
+}
 
-		{"unrecognised flag", []triage.FlagKind{"new_rule"}, "", "manual_review"},
-		{"unrecognised flag beside an overcharge", []triage.FlagKind{"overcharge", "new_rule"}, "", "manual_review"},
+func TestUnusableClaimsAreAFailedExtraction(t *testing.T) {
+	for name, spoil := range map[string]func(*triage.Claims){
+		"unknown category":          func(c *triage.Claims) { c.Category = "theft" },
+		"category in capitals":      func(c *triage.Claims) { c.Category = "Damage" },
+		"no category":               func(c *triage.Claims) { c.Category = "" },
+		"confidence above 1":        func(c *triage.Claims) { c.Confidence = 1.01 },
+		"negative confidence":       func(c *triage.Claims) { c.Confidence = -0.01 },
+		"NaN confidence":            func(c *triage.Claims) { c.Confidence = math.NaN() },
+		"infinite confidence":       func(c *triage.Claims) { c.Confidence = math.Inf(1) },
+		"quote with a NUL":          func(c *triage.Claims) { c.QuotedClause = "crushed\x00" },
+		"quote that is not Unicode": func(c *triage.Claims) { c.QuotedClause = "crushed\xff" },
+	} {
+		t.Run(name, func(t *testing.T) {
+			in := clean()
+			in.ExceptionReport, in.Claims = report, claims("damage")
+			spoil(in.Claims)
+			got := rules.Assess(in)
+			if got.Recommendation != "manual_review" || got.Extraction.FailureReason == "" {
+				t.Fatalf("want a failed extraction, got %+v", got)
+			}
+			if *got.Extraction != (triage.Extraction{FailureReason: got.Extraction.FailureReason}) {
+				t.Errorf("want nothing but the reason kept, got %+v", got.Extraction)
+			}
+		})
+	}
+}
+
+func TestQuoteVerification(t *testing.T) {
+	tests := []struct {
+		name, report, quote string
+		want                bool
+	}{
+		{"exact", "Two pallets arrived crushed.", "pallets arrived crushed", true},
+		{"whole report", "Two pallets arrived crushed.", "Two pallets arrived crushed.", true},
+		{"case and spacing", "Two  pallets\n\tARRIVED crushed.", " two pallets arrived Crushed ", true},
+		{"accented letters", "Le café était fermé.", "CAFÉ ÉTAIT", true},
+		{"a later occurrence is whole", "The damage was due to age.", "age", true},
+		{"around punctuation", "Boxes (wet) arrived.", "wet", true},
+
+		{"empty", "Two pallets arrived crushed.", "", false},
+		{"only spaces", "Two pallets arrived crushed.", " \n ", false},
+		{"only punctuation", "Two pallets arrived crushed.", ".", false},
+		{"invented", "Two pallets arrived crushed.", "ten pallets lost", false},
+		{"words reordered", "Two pallets arrived crushed.", "crushed pallets", false},
+		{"words left out", "Two pallets arrived badly crushed.", "arrived crushed", false},
+		{"end of a word", "Heavy damage.", "age", false},
+		{"start of a word", "Heavy damage.", "Heavy dam", false},
+		{"middle of a word", "Heavy damage.", "ama", false},
+		{"words run together", "Heavy damage.", "Heavydamage", false},
+		{"part of a contraction", "We can't accept this.", "We can", false},
+		{"part of a hyphenated word", "The goods were non-damaged.", "damaged", false},
+		{"part of an amount", "They billed $1,250.50 extra.", "250", false},
+		{"amount cut short", "They billed $1,250.50 extra.", "They billed $1,250", false},
+		{"accent cut off", "The cafe\u0301 was shut.", "The cafe", false},
+		{"no report", "", "", false},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			in := clean()
 			in.ExceptionReport = tt.report
-			var flags []triage.Flag
-			for _, kind := range tt.flags {
-				flags = append(flags, triage.Flag{Kind: kind})
-			}
-			got, reason := triage.Recommend(in, flags)
-			if got != tt.want || reason == "" {
-				t.Errorf("got %q because %q, want %q with a reason", got, reason, tt.want)
+			in.Claims = &triage.Claims{Category: "damage", QuotedClause: tt.quote, Confidence: 0.9}
+			if got := rules.Assess(in).Extraction; got.FailureReason != "" || got.QuoteVerified != tt.want {
+				t.Errorf("%q in %q: got %+v, want verified %v", tt.quote, tt.report, got, tt.want)
 			}
 		})
 	}
@@ -168,23 +309,71 @@ func TestMissingEvidenceGoesToManualReview(t *testing.T) {
 	}
 }
 
-// Tries every set of flags, with and without a report.
-func TestApprovalNeedsNoFlagsAndNoReport(t *testing.T) {
-	kinds := []triage.FlagKind{"exact_duplicate", "suspected_duplicate", "overcharge", "late_delivery", "delivery_unconfirmed", "new_rule"}
-	for set := range 1 << len(kinds) {
-		var flags []triage.Flag
-		for i, kind := range kinds {
-			if set&(1<<i) != 0 {
-				flags = append(flags, triage.Flag{Kind: kind})
+// Tries every combination of evidence and checks the promises that matter most.
+func TestEveryCombinationOfEvidence(t *testing.T) {
+	type reading struct {
+		claims  *triage.Claims
+		failure string
+		usable  bool // a valid extraction with a real quote and enough confidence
+	}
+	readings := []reading{{}, {failure: "Timed out."}, {claims: claims("damage"), failure: "Timed out."}}
+	for _, category := range []string{"damage", "shortage", "late_delivery", "unauthorized_charge", "other", "theft", ""} {
+		for quote, real := range map[string]bool{"Two pallets arrived crushed": true, "ten pallets lost": false, "rushed": false, "": false} {
+			for confidence, enough := range map[float64]bool{-1: false, 0: false, 0.69: false, 0.7: true, 1: true, 2: false, math.NaN(): false} {
+				readings = append(readings, reading{
+					claims: &triage.Claims{Category: category, QuotedClause: quote, Confidence: confidence},
+					usable: real && enough && category != "theft" && category != "",
+				})
 			}
 		}
-		for _, report := range []string{"", "Two pallets arrived crushed."} {
-			in := clean()
-			in.ExceptionReport = report
-			got, _ := triage.Recommend(in, flags)
-			if isClean := len(flags) == 0 && report == ""; (got == "approve") != isClean {
-				t.Errorf("flags %+v, report %q: got %q", flags, report, got)
+	}
+	earlier := triage.EarlierCase{ID: "case-1", InvoiceNumber: "INV-1"}
+	tried := map[triage.Recommendation]int{}
+	for _, sameNumber := range []triage.EarlierCase{{}, earlier} {
+		for _, sameBooking := range []triage.EarlierCase{{}, earlier} {
+			for _, invoice := range []int64{0, 100000, 200000} {
+				for _, rate := range []int64{0, 100000} {
+					for _, promised := range []time.Time{{}, date(10)} {
+						for _, delivered := range []*time.Time{nil, dateOrNil(10), dateOrNil(11)} {
+							for _, text := range []string{"", report} {
+								for _, r := range readings {
+									in := triage.Input{
+										InvoiceCents: invoice, AgreedRateCents: rate,
+										PromisedDeliveryOn: promised, DeliveredOn: delivered,
+										SameNumber: sameNumber, SameBooking: sameBooking,
+										ExceptionReport: text, Claims: r.claims, ExtractionFailure: r.failure,
+									}
+									got := rules.Assess(in)
+									tried[got.Recommendation]++
+
+									complete := invoice > 0 && rate > 0 && !promised.IsZero() && delivered != nil
+									noReport := text == "" && r.claims == nil && r.failure == ""
+									if got.Recommendation == "approve" && !(complete && len(got.Flags) == 0 && noReport) {
+										t.Fatalf("approved without clean, complete evidence: %+v, claims %+v", in, r.claims)
+									}
+									if got.Recommendation == "dispute" && sameNumber.ID == "" {
+										if !complete {
+											t.Fatalf("disputed on missing evidence: %+v", in)
+										}
+										if !noReport && !(text != "" && r.usable) {
+											t.Fatalf("disputed on an unusable extraction: %+v, claims %+v", in, r.claims)
+										}
+									}
+									if sameNumber.ID != "" && got.Recommendation != "dispute" {
+										t.Fatalf("want an exact duplicate disputed, got %+v for %+v", got, in)
+									}
+									if got.Reason == "" {
+										t.Fatalf("no reason: %+v", in)
+									}
+								}
+							}
+						}
+					}
+				}
 			}
 		}
+	}
+	if len(tried) != 3 || tried["approve"] == 0 || tried["dispute"] == 0 || tried["manual_review"] == 0 {
+		t.Errorf("want all three recommendations to occur, got %v", tried)
 	}
 }
