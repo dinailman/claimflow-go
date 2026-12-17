@@ -93,7 +93,7 @@ func (g Gemini) Check() error {
 	return errors.Join(errs...)
 }
 
-// Migration configures the migrate and seed commands.
+// Migration configures the migrate command.
 type Migration struct {
 	OwnerDatabaseURL string
 	// DatabaseURL names the restricted role and the password to give it.
@@ -182,7 +182,8 @@ func safeForKey(base string) bool {
 	return u.Scheme == "https" || u.Scheme == "http" && ip.IsLoopback()
 }
 
-// LoadOwner reads the connection for commands that only change data as the owner.
+// LoadOwner reads the connection for the commands that only change data as the owner:
+// seed and create-reviewer.
 func LoadOwner(getenv func(string) string) (ownerDatabaseURL string, err error) {
 	if v := getenv("OWNER_DATABASE_URL"); v != "" {
 		return v, nil
@@ -190,7 +191,7 @@ func LoadOwner(getenv func(string) string) (ownerDatabaseURL string, err error) 
 	return "", errors.New("OWNER_DATABASE_URL is required")
 }
 
-// LoadMigration reads the settings for the migrate and seed commands.
+// LoadMigration reads the settings for the migrate command.
 func LoadMigration(getenv func(string) string) (Migration, error) {
 	cfg := Migration{OwnerDatabaseURL: getenv("OWNER_DATABASE_URL"), DatabaseURL: getenv("DATABASE_URL")}
 	var errs []error

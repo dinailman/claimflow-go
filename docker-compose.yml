@@ -23,7 +23,7 @@ services:
   migrate:
     <<: *app
     command: ["migrate"]
-    environment: &owner
+    environment:
       OWNER_DATABASE_URL: postgres://claimflow:owner-dev-password@postgres:5432/claimflow?sslmode=disable
       DATABASE_URL: &app_url postgres://claimflow_app:app-dev-password@postgres:5432/claimflow?sslmode=disable
     depends_on:
@@ -32,7 +32,8 @@ services:
   seed:
     <<: *app
     command: ["seed"]
-    environment: *owner
+    environment:
+      OWNER_DATABASE_URL: postgres://claimflow:owner-dev-password@postgres:5432/claimflow?sslmode=disable
     depends_on:
       migrate: { condition: service_completed_successfully }
 

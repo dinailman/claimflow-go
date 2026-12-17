@@ -46,15 +46,18 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdin i
 			return err
 		}
 		return app.Serve(ctx, cfg, slog.New(slog.NewJSONHandler(logs, &slog.HandlerOptions{Level: cfg.LogLevel})), ln, nil)
-	case "migrate", "seed":
+	case "migrate":
 		cfg, err := config.LoadMigration(getenv)
 		if err != nil {
 			return err
 		}
-		if command == "seed" {
-			return store.Seed(ctx, cfg.OwnerDatabaseURL)
-		}
 		return store.Migrate(ctx, cfg.OwnerDatabaseURL, cfg.DatabaseURL)
+	case "seed":
+		ownerURL, err := config.LoadOwner(getenv)
+		if err != nil {
+			return err
+		}
+		return store.Seed(ctx, ownerURL)
 	case "create-reviewer":
 		ownerURL, err := config.LoadOwner(getenv)
 		if err != nil {
