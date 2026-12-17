@@ -185,6 +185,35 @@ func TestCaseThatKeepsCrashingTheServiceGoesToManualReviewWithItsFlags(t *testin
 	}
 }
 
+// The owner decided that an exact duplicate is disputed whatever else is known. Failing to
+// triage the case does not make its invoice number any less of a repeat.
+func TestDuplicateThatCannotBeTriagedIsStillDisputed(t *testing.T) {
+	waiting := apptest.Start(t, apptest.Env{"TRIAGE_WORKERS": "0"})
+	invoice := apptest.CleanInvoice()
+	original := waiting.Submit(invoice)
+	invoice.ExceptionReport = "Two pallets arrived crushed."
+	duplicate := waiting.Submit(invoice)
+	waiting.Stop()
+	for range 3 {
+		claimAndCrash(t, waiting.DB, time.Second) // holds the original, so the next claim is the duplicate
+		claimAndCrash(t, waiting.DB, time.Second)
+		time.Sleep(1100 * time.Millisecond)
+	}
+
+	app := apptest.StartOn(t, waiting.DB, apptest.Env{"TRIAGE_MAX_ATTEMPTS": "3"})
+
+	c := app.WaitForTriage(duplicate)
+	if c.Recommendation != "dispute" || !strings.Contains(c.RecommendationReason, "same number") ||
+		!strings.Contains(c.RecommendationReason, "attempt 3 of 3") {
+		t.Errorf("want a dispute that also admits the failure, got %s because %q", c.Recommendation, c.RecommendationReason)
+	}
+	if len(c.RuleFlags) != 1 || c.RuleFlags[0].Kind != "exact_duplicate" {
+		t.Errorf("want the duplicate flag, got %+v", c.RuleFlags)
+	}
+	// The original is clean, but nobody may be told to approve a case that was not triaged.
+	wantGivenUp(t, app.WaitForTriage(original), "attempt 3 of 3")
+}
+
 func wantGivenUp(t *testing.T, c apptest.Case, reason string) {
 	t.Helper()
 	triageTime(t, c)

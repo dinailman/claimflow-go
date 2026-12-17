@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"time"
 
 	"github.com/dinailman/claimflow-go/internal/backoff"
@@ -198,6 +199,12 @@ func (p *Pool) gaveUp(ctx context.Context, job store.Job) triage.Result {
 			}
 			evidence := p.rules.Assess(in)
 			result.Flags, result.Extraction = evidence.Flags, evidence.Extraction
+			// A repeated invoice number is proof enough by itself. Any other finding could look
+			// different with the evidence that is missing, so it stays a manual review.
+			if slices.ContainsFunc(evidence.Flags, func(f triage.Flag) bool { return f.Kind == triage.ExactDuplicate }) {
+				result.Recommendation = triage.Dispute
+				result.Reason = "This carrier already sent an invoice with the same number. " + result.Reason
+			}
 			return result
 		}
 	}
