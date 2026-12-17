@@ -11,6 +11,7 @@ import (
 
 	"github.com/dinailman/claimflow-go/internal/auth"
 	"github.com/dinailman/claimflow-go/internal/store"
+	"github.com/dinailman/claimflow-go/internal/web"
 )
 
 // maxBodyBytes is far above any valid request, whose largest part is an exception report
@@ -41,6 +42,8 @@ func (a *API) Handler() http.Handler {
 	mux.HandleFunc("POST /v1/login", a.logIn)
 	mux.HandleFunc("POST /v1/logout", a.logOut)
 	mux.HandleFunc("POST /v1/cases/{id}/decision", a.decideCase)
+	// The pages change things too, so they sit behind the same cross-site protection.
+	web.New(a.Store, a.Auth, a.Log).Routes(mux)
 
 	// Browsers attach the session cookie to requests that other sites make, so those are
 	// refused. Clients that are not browsers send no origin and are unaffected.

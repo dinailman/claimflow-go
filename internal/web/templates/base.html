@@ -1,0 +1,35 @@
+{{define "base"}}<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="htmx-config" content='{"allowEval":false,"allowScriptTags":false,"includeIndicatorStyles":false,"selfRequestsOnly":true,"historyCacheSize":0,"responseHandling":[{"code":"204","swap":false},{"code":"[23]..","swap":true},{"code":"[45]..","swap":true,"error":false},{"code":"...","swap":false}]}'>
+<title>{{.Title}} · ClaimFlow</title>
+<link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/static/app.css">
+<script src="/static/htmx.min.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the content</a>
+<header class="site">
+  <div class="wrap bar">
+    <a class="brand" href="/">ClaimFlow</a>
+    <nav aria-label="Account" class="account">
+      {{if .Viewer}}
+        <span>Signed in as <strong>{{.Viewer.Username}}</strong></span>
+        <form method="post" action="/logout"><button class="quiet" type="submit">Log out</button></form>
+      {{else}}
+        <a href="/login">Log in</a>
+      {{end}}
+    </nav>
+  </div>
+</header>
+<main id="main" class="wrap">
+{{template "content" .}}
+</main>
+<footer class="wrap site-foot">
+  <p>ClaimFlow recommends. A reviewer decides. Cost figures are estimates at list price.</p>
+</footer>
+</body>
+</html>{{end}}

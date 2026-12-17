@@ -1,0 +1,15 @@
+{{define "content"}}
+<section class="narrow">
+  <h1>Log in</h1>
+  <p class="muted">Reviewers log in to record a decision. Anyone can read cases.</p>
+  {{if .Problem}}<p class="error" role="alert"><span aria-hidden="true">!</span> {{.Problem}}</p>{{end}}
+  <form method="post" action="/login" class="stack">
+    <input type="hidden" name="next" value="{{.Next}}">
+    <label for="username">Username</label>
+    <input id="username" name="username" value="{{.Username}}" autocomplete="username" autocapitalize="none" spellcheck="false" required {{if not .Username}}autofocus{{end}}>
+    <label for="password">Password</label>
+    <input id="password" name="password" type="password" autocomplete="current-password" required {{if .Username}}autofocus{{end}}>
+    <button type="submit" class="primary">Log in</button>
+  </form>
+</section>
+{{end}}
