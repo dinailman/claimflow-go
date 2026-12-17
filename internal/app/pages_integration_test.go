@@ -169,7 +169,9 @@ func TestUnverifiedQuoteIsMarkedAsNotFoundAndNothingIsHighlighted(t *testing.T) 
 }
 
 func TestFailedExtractionIsShownAsFailedNotAsZeroConfidence(t *testing.T) {
-	app := apptest.StartWithExtractor(t, nil, extractorFunc(func(context.Context, string) (triage.Claims, error) { return triage.Claims{}, errors.New("model unavailable") }))
+	app := apptest.StartWithExtractor(t, nil, extractorFunc(func(context.Context, string) (triage.Claims, error) {
+		return triage.Claims{}, errors.New("model unavailable")
+	}))
 	id := app.Submit(apptest.Submission{BookingReference: "BK-1001", InvoiceNumber: "INV-F", InvoiceCents: 125000, ExceptionReport: "Box dented."})
 	app.WaitForTriage(id)
 
