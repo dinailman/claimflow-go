@@ -286,7 +286,7 @@ func TestDecidingOnThePage(t *testing.T) {
 		if p.status != http.StatusSeeOther || p.header.Get("Location") != "/cases/"+id {
 			t.Fatalf("want a redirect to the case, got %d to %q", p.status, p.header.Get("Location"))
 		}
-		browse(t, app, "/cases/"+id, session, nil).mustContain(t, "This went against the recommendation", "Carrier &lt;i&gt;admitted&lt;/i&gt; the error")
+		browse(t, app, "/cases/"+id, session, nil).mustContain(t, "Override: this went against the recommendation", "Carrier &lt;i&gt;admitted&lt;/i&gt; the error")
 	})
 
 	t.Run("a case someone else decided shows their decision", func(t *testing.T) {

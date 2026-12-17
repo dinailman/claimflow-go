@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"unicode"
 
 	"github.com/dinailman/claimflow-go/internal/auth"
 )
@@ -16,9 +17,11 @@ type loginView struct {
 }
 
 // safeNext keeps the login from becoming a way to send a reviewer to another site: only
-// a path on this site is followed.
+// a path on this site is followed. Control characters are refused because browsers drop
+// some of them, which can turn a path into the address of another site.
 func safeNext(next string) string {
-	if strings.HasPrefix(next, "/") && !strings.HasPrefix(next, "//") && !strings.Contains(next, `\`) {
+	if strings.HasPrefix(next, "/") && !strings.HasPrefix(next, "//") && !strings.Contains(next, `\`) &&
+		!strings.ContainsFunc(next, unicode.IsControl) {
 		return next
 	}
 	return "/"

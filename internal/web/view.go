@@ -181,7 +181,7 @@ func actorLabel(actor string) string {
 	case actor == "worker":
 		return "Triage worker"
 	case actor == "api":
-		return "Submission"
+		return "the API"
 	}
 	return actor
 }

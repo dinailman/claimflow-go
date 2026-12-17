@@ -31,7 +31,7 @@
     {{if .Decided}}
       <p><span class="chip final large status-{{.Case.Status}}"><span aria-hidden="true">{{statusGlyph .Case.Status}}</span> {{status .Case.Status}}</span></p>
       <p>{{.Decided.By}}, <time datetime="{{.Decided.At.UTC.Format "2006-01-02T15:04:05Z"}}">{{when .Decided.At}}</time></p>
-      <p>{{if .Decided.Override}}This went against the recommendation.{{else if eq (printf "%s" .Case.Recommendation) "manual_review"}}The system had no approve or dispute recommendation.{{else}}This followed the recommendation.{{end}}</p>
+      <p>{{if .Decided.Override}}Override: this went against the recommendation.{{else if eq (printf "%s" .Case.Recommendation) "manual_review"}}The system had no approve or dispute recommendation.{{else}}This followed the recommendation.{{end}}</p>
       {{if .Decided.Reason}}<p><strong>Reason:</strong> {{.Decided.Reason}}</p>{{end}}
     {{else if eq (printf "%s" .Case.Status) "awaiting_decision"}}
       {{if .Viewer}}{{template "decision-form" .}}{{else}}

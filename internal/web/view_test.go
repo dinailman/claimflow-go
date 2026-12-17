@@ -20,3 +20,16 @@ func TestMoneyIsFormattedFromIntegers(t *testing.T) {
 		}
 	}
 }
+
+// Browsers drop tabs and newlines from an address, so "/<tab>/evil.example" is read as
+// "//evil.example", which is another site.
+func TestLoginOnlyReturnsToThisSite(t *testing.T) {
+	for next, want := range map[string]string{
+		"/cases/1": "/cases/1", "": "/", "https://evil.example": "/", "//evil.example": "/",
+		`/\evil.example`: "/", "/\t/evil.example": "/", "/\n/evil.example": "/", "/\x00/evil.example": "/",
+	} {
+		if got := safeNext(next); got != want {
+			t.Errorf("safeNext(%q) = %q, want %q", next, got, want)
+		}
+	}
+}
