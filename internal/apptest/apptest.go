@@ -156,6 +156,17 @@ func (a *App) Call(method, path string, header http.Header, body, out any) int {
 	return resp.StatusCode
 }
 
+// Post sends a submission under key, or without the header when key is empty. out
+// receives the JSON response unless it is nil.
+func (a *App) Post(key string, body, out any) int {
+	a.t.Helper()
+	header := http.Header{}
+	if key != "" {
+		header.Set("Idempotency-Key", key)
+	}
+	return a.Call("POST", "/api/cases", header, body, out)
+}
+
 // Submit posts an invoice under a new idempotency key and returns the case ID.
 func (a *App) Submit(s Submission) string {
 	a.t.Helper()

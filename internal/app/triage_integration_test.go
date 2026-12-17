@@ -94,7 +94,7 @@ func TestUnknownBookingIsRefused(t *testing.T) {
 		Error  string            `json:"error"`
 		Fields map[string]string `json:"fields"`
 	}
-	status := app.Call("POST", "/api/cases", nil, invoice, &refused)
+	status := app.Post("key-1", invoice, &refused)
 
 	if status != http.StatusUnprocessableEntity || refused.Error == "" || refused.Fields["booking_reference"] == "" {
 		t.Errorf("want 422 naming booking_reference, got %d %+v", status, refused)
@@ -106,7 +106,7 @@ func TestUnknownBookingIsRefused(t *testing.T) {
 
 func TestUnreadableBodyIsRefused(t *testing.T) {
 	app := apptest.Start(t, nil)
-	if status := app.Call("POST", "/api/cases", nil, "not an object", nil); status != http.StatusBadRequest {
+	if status := app.Post("key-1", "not an object", nil); status != http.StatusBadRequest {
 		t.Errorf("want 400, got %d", status)
 	}
 }
@@ -151,7 +151,7 @@ func TestSubmissionSavesEverythingOrNothing(t *testing.T) {
 			var refused struct {
 				Error string `json:"error"`
 			}
-			status := app.Call("POST", "/api/cases", nil, apptest.CleanInvoice(), &refused)
+			status := app.Post("key-1", apptest.CleanInvoice(), &refused)
 			if _, err := app.DB.Owner.Exec(ctx, "GRANT INSERT ON "+table+" TO claimflow_app"); err != nil {
 				t.Fatal(err)
 			}
