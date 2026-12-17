@@ -24,7 +24,7 @@ type LLMCall struct {
 }
 
 // LLMCalls lists a case's model requests in the order they were made. It is empty for a
-// case without a report, and for any case until a real extractor records its requests.
+// case without a report and for one read by the fake extractor.
 func (s *Store) LLMCalls(ctx context.Context, caseID string) ([]LLMCall, error) {
 	var id pgtype.UUID
 	if err := id.Scan(caseID); err != nil {

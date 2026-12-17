@@ -40,30 +40,18 @@ func (s *Store) ReserveLLMBudget(ctx context.Context, amount, dailyLimit int64) 
 	return r, nil
 }
 
-// FinishedLLMCall is a model call to record. Attempt numbers can repeat, because an attempt
-// interrupted by a shutdown is not counted.
-type FinishedLLMCall struct {
-	CaseID       string
-	Attempt      int
-	Provider     string
-	Model        string
-	Outcome      string
-	InputTokens  int64
-	OutputTokens int64
-	CostMicroUSD int64 // an estimate at list price
-	Latency      time.Duration
-}
-
 // SettleLLMCall records a call and replaces its reservation with what it cost. The cost
 // counts for the day on which it was reserved, even if the call ended after midnight.
 //
-// It does not depend on the job's lease: a call that was made was also paid for.
-func (s *Store) SettleLLMCall(ctx context.Context, r BudgetReservation, c FinishedLLMCall) error {
+// It does not depend on the job's lease: a call that was made was also paid for. The
+// database sets c.At. Attempt numbers can repeat, because an attempt interrupted by a
+// shutdown is not counted.
+func (s *Store) SettleLLMCall(ctx context.Context, r BudgetReservation, caseID string, c LLMCall) error {
 	err := pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
 		_, err := tx.Exec(ctx, `
 			INSERT INTO llm_calls (case_id, attempt, provider, model, outcome, input_tokens, output_tokens, cost_microusd, latency_ms)
 			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
-			c.CaseID, c.Attempt, c.Provider, c.Model, c.Outcome, c.InputTokens, c.OutputTokens, c.CostMicroUSD, c.Latency.Milliseconds())
+			caseID, c.Attempt, c.Provider, c.Model, c.Outcome, c.InputTokens, c.OutputTokens, c.CostMicroUSD, c.LatencyMS)
 		if err != nil {
 			return err
 		}

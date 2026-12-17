@@ -14,11 +14,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jackc/pgx/v5"
-
 	"github.com/dinailman/claimflow-go/internal/app"
 	"github.com/dinailman/claimflow-go/internal/apptest"
 	"github.com/dinailman/claimflow-go/internal/config"
+	"github.com/dinailman/claimflow-go/internal/store"
 	"github.com/dinailman/claimflow-go/internal/testdb"
 )
 
@@ -28,26 +27,9 @@ const crushed = `{"quoted_clause": "Two pallets arrived crushed", "category": "d
 // million, which is $0.0003675, rounded up to a whole millionth of a dollar.
 const answerCost = 368
 
-type llmCall struct {
-	Attempt      int
-	Provider     string
-	Model        string
-	Outcome      string
-	InputTokens  int
-	OutputTokens int
-	CostMicroUSD int64
-	LatencyMS    int
-}
-
-func llmCalls(t *testing.T, db testdb.DB, caseID string) []llmCall {
+func llmCalls(t *testing.T, db testdb.DB, caseID string) []store.LLMCall {
 	t.Helper()
-	rows, err := db.Owner.Query(context.Background(), `
-		SELECT attempt, provider, model, outcome, input_tokens, output_tokens, cost_microusd, latency_ms
-		FROM llm_calls WHERE case_id = $1 ORDER BY id`, caseID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	calls, err := pgx.CollectRows(rows, pgx.RowToStructByPos[llmCall])
+	calls, err := store.New(db.App).LLMCalls(context.Background(), caseID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -80,13 +62,17 @@ func TestGeminiReadsAReport(t *testing.T) {
 	if len(calls) != 1 || calls[0].LatencyMS < 0 || calls[0].LatencyMS > 5000 {
 		t.Fatalf("want one call recorded with its latency, got %+v", calls)
 	}
-	calls[0].LatencyMS = 0
-	if want := (llmCall{1, "gemini", "gemini-3.5-flash-lite", "answered", 800, 51, answerCost, 0}); calls[0] != want {
-		t.Errorf("want %+v, got %+v", want, calls[0])
+	wantCall := store.LLMCall{
+		Attempt: 1, Provider: "gemini", Model: "gemini-3.5-flash-lite", Outcome: "answered",
+		InputTokens: 800, OutputTokens: 51, CostMicroUSD: answerCost, LatencyMS: calls[0].LatencyMS, At: calls[0].At,
+	}
+	if calls[0] != wantCall {
+		t.Errorf("want %+v, got %+v", wantCall, calls[0])
 	}
 	if spent := spentToday(t, service.DB); spent != answerCost {
 		t.Errorf("want the reservation replaced by the real cost of %d, got %d", answerCost, spent)
 	}
+	browse(t, service, "/cases/"+c.ID, nil, nil).mustContain(t, "gemini-3.5-flash-lite", "800 / 51", "estimate at list price")
 }
 
 func TestReportIsSentAsDataWithASchemaAndNoTools(t *testing.T) {
@@ -212,14 +198,15 @@ func TestModelFailuresReachTheReviewerWithTheirReason(t *testing.T) {
 				t.Errorf("want the calls to explain the spending, got %d and %d", cost, spent)
 			}
 
-			service.Stop()
-			seen, err := json.Marshal(c)
+			caseJSON, err := json.Marshal(c)
 			if err != nil {
 				t.Fatal(err)
 			}
+			seen := string(caseJSON) + browse(t, service, "/cases/"+c.ID, nil, nil).body
+			service.Stop()
 			for _, secret := range []string{apptest.GeminiKey, providerText} {
-				if strings.Contains(string(seen), secret) {
-					t.Errorf("%q is in the response or the audit history", secret)
+				if strings.Contains(seen, secret) {
+					t.Errorf("%q is in a response or the audit history", secret)
 				}
 				if strings.Contains(service.Logs(), secret) {
 					t.Errorf("%q is in the logs", secret)

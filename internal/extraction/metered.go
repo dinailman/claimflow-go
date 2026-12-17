@@ -39,10 +39,10 @@ func (m Metered) Extract(ctx context.Context, r Request) (triage.Claims, error) 
 	// of the lease stops it from being recorded.
 	recordCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), recordTimeout)
 	defer cancel()
-	err = m.Store.SettleLLMCall(recordCtx, reserved, store.FinishedLLMCall{
-		CaseID: r.CaseID, Attempt: r.Attempt, Provider: provider, Model: m.Gemini.cfg.Model, Outcome: call.Outcome,
+	err = m.Store.SettleLLMCall(recordCtx, reserved, r.CaseID, store.LLMCall{
+		Attempt: r.Attempt, Provider: provider, Model: m.Gemini.cfg.Model, Outcome: call.Outcome,
 		InputTokens: call.InputTokens, OutputTokens: call.OutputTokens,
-		CostMicroUSD: call.CostMicroUSD, Latency: call.Latency,
+		CostMicroUSD: call.CostMicroUSD, LatencyMS: int(call.Latency.Milliseconds()),
 	})
 	if err != nil {
 		// The answer is still good, and the budget keeps the higher, reserved amount.

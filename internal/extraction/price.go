@@ -12,7 +12,7 @@ var listPrices = map[string]price{
 }
 
 // cost is in millionths of a dollar, rounded up.
-func (p price) cost(inputTokens, outputTokens int64) int64 {
+func (p price) cost(inputTokens, outputTokens int) int64 {
 	const perTokens = 1_000_000
-	return (inputTokens*p.input + outputTokens*p.output + perTokens - 1) / perTokens
+	return (int64(inputTokens)*p.input + int64(outputTokens)*p.output + perTokens - 1) / perTokens
 }

@@ -64,8 +64,8 @@ func NewGemini(cfg GeminiConfig) (*Gemini, error) {
 // Call describes one request to the model, whether or not it worked.
 type Call struct {
 	Outcome      string
-	InputTokens  int64
-	OutputTokens int64 // includes thinking
+	InputTokens  int
+	OutputTokens int // includes thinking
 	// CostMicroUSD is an estimate at list price, in millionths of a dollar. It is the worst
 	// case when the provider did not say how many tokens it used.
 	CostMicroUSD int64
@@ -78,7 +78,7 @@ type Call struct {
 // WorstCaseCost is the most that reading this report can cost, in millionths of a dollar.
 // Every token stands for at least one byte, so the request cannot hold more tokens than bytes.
 func (g *Gemini) WorstCaseCost(report string) int64 {
-	return g.price.cost(int64(len(requestBody(report))), maxOutputTokens)
+	return g.price.cost(len(requestBody(report)), maxOutputTokens)
 }
 
 // Ask sends the report to the model once. The Call is filled in even when it fails.
@@ -188,7 +188,7 @@ func retryAfter(header http.Header, body []byte) time.Duration {
 	return 0
 }
 
-type tokens struct{ input, output int64 }
+type tokens struct{ input, output int }
 
 // decodeResponse reads the claims out of a successful response. The token counts are nil
 // when the response does not state them.
@@ -213,7 +213,7 @@ func decodeResponse(body []byte) (triage.Claims, *tokens, *Failure) {
 	var used *tokens
 	// Counts that make no sense are treated as missing, so they cannot lower the spending.
 	if u := reply.UsageMetadata; u != nil && u.PromptTokenCount > 0 && u.CandidatesTokenCount >= 0 && u.ThoughtsTokenCount >= 0 {
-		used = &tokens{input: int64(u.PromptTokenCount), output: int64(u.CandidatesTokenCount) + int64(u.ThoughtsTokenCount)}
+		used = &tokens{input: int(u.PromptTokenCount), output: int(u.CandidatesTokenCount) + int(u.ThoughtsTokenCount)}
 	}
 	if reply.PromptFeedback.BlockReason != "" {
 		return triage.Claims{}, used, &Failure{outcome: refused}
