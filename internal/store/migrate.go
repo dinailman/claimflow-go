@@ -42,7 +42,9 @@ func Migrate(ctx context.Context, ownerURL, appURL string) error {
 		return fmt.Errorf("connect as owner: %w", err)
 	}
 	defer tx.Rollback() //nolint:errcheck // no-op after commit
-	// Roles are cluster-wide, so concurrent migrations of different databases can collide.
+	// Two deploys migrating this database must not alter the role at the same time.
+	// The lock is per database: whoever migrates several databases on one server at
+	// once must serialise them, as testdb does.
 	if _, err := tx.ExecContext(ctx, `SELECT pg_advisory_xact_lock(hashtext($1))`, AppRole); err != nil {
 		return fmt.Errorf("lock app role: %w", err)
 	}

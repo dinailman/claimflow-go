@@ -47,14 +47,31 @@ func New(t *testing.T) DB {
 	})
 
 	db := DB{OwnerURL: withDatabase(t, ownerURL, name), AppURL: withDatabase(t, appURL, name)}
-	if err := store.Migrate(ctx, db.OwnerURL, db.AppURL); err != nil {
-		t.Fatal(err)
-	}
+	migrate(t, admin, db)
 	if err := store.Seed(ctx, db.OwnerURL); err != nil {
 		t.Fatal(err)
 	}
 	db.App, db.Owner = pool(t, db.AppURL), pool(t, db.OwnerURL)
 	return db
+}
+
+// migrate runs one test migration at a time across every test process on this server.
+// Migrate alters the cluster-wide app role, but the lock it takes only covers its own
+// database, so the shared lock has to be taken where all tests meet: the admin database.
+// Using Migrate's own key also keeps tests apart from a real migration of that database.
+func migrate(t *testing.T, admin *pgx.Conn, db DB) {
+	t.Helper()
+	ctx := context.Background()
+	if _, err := admin.Exec(ctx, `SELECT pg_advisory_lock(hashtext($1))`, store.AppRole); err != nil {
+		t.Fatal(err)
+	}
+	// On failure the lock is released when cleanup closes the admin connection.
+	if err := store.Migrate(ctx, db.OwnerURL, db.AppURL); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := admin.Exec(ctx, `SELECT pg_advisory_unlock(hashtext($1))`, store.AppRole); err != nil {
+		t.Fatal(err)
+	}
 }
 
 func withDatabase(t *testing.T, raw, name string) string {
