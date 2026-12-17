@@ -69,7 +69,9 @@ type (
 
 var reportTag = regexp.MustCompile(`(?i)<\s*/?\s*exception_report\s*>`)
 
-// requestBody asks for one report to be read. A report cannot close its own tags, but the
+// requestBody asks for one report to be read. Tags inside it are replaced, not removed:
+// removing one could join the text around it into another. So a report cannot close its own
+// tags, but the
 // tags are only a hint to the model. What keeps a hostile report harmless is that its
 // answer is checked, and that policy and a reviewer decide.
 func requestBody(report string) []byte {
@@ -80,7 +82,7 @@ func requestBody(report string) []byte {
 	_ = enc.Encode(geminiRequest{
 		SystemInstruction: geminiContent{Parts: []geminiPart{{Text: instruction}}},
 		Contents: []geminiContent{{Role: "user", Parts: []geminiPart{{
-			Text: "<exception_report>\n" + reportTag.ReplaceAllString(report, "") + "\n</exception_report>",
+			Text: "<exception_report>\n" + reportTag.ReplaceAllString(report, "[tag]") + "\n</exception_report>",
 		}}}},
 		GenerationConfig: generationConfig{
 			MaxOutputTokens:    maxOutputTokens,

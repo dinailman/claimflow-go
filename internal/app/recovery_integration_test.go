@@ -266,13 +266,17 @@ func waitForStatus(t *testing.T, app *apptest.App, id, status string) {
 }
 
 func TestTriageThatHangsIsCutOffWithinItsLease(t *testing.T) {
-	app := apptest.Start(t, apptest.Env{"TRIAGE_LEASE": "2s", "TRIAGE_MAX_ATTEMPTS": "1"})
+	// Work stops after three quarters of the lease. The remaining second has to cover clock
+	// corrections, because the audit times compared below come from the wall clock. Under
+	// WSL that clock can jump by more than half a second.
+	const lease = 4 * time.Second
+	app := apptest.Start(t, apptest.Env{"TRIAGE_LEASE": lease.String(), "TRIAGE_MAX_ATTEMPTS": "1"})
 	holdResults(t, app.DB)
 
 	c := app.WaitForTriage(app.Submit(apptest.CleanInvoice()))
 
 	wantGivenUp(t, c, "attempt 1 of 1")
-	if took := triageTime(t, c); took > 2*time.Second {
+	if took := triageTime(t, c); took > lease {
 		t.Errorf("want the outcome recorded before the lease ended, took %v", took)
 	}
 }
