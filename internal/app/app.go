@@ -16,6 +16,7 @@ import (
 	"github.com/dinailman/claimflow-go/internal/api"
 	"github.com/dinailman/claimflow-go/internal/auth"
 	"github.com/dinailman/claimflow-go/internal/config"
+	"github.com/dinailman/claimflow-go/internal/extraction"
 	"github.com/dinailman/claimflow-go/internal/store"
 	"github.com/dinailman/claimflow-go/internal/triage"
 	"github.com/dinailman/claimflow-go/internal/worker"
@@ -23,7 +24,7 @@ import (
 
 // Serve runs the API and the triage workers until ctx is cancelled, then gives requests
 // and triage already in progress cfg.ShutdownTimeout to finish. It closes ln.
-func Serve(ctx context.Context, cfg config.Server, log *slog.Logger, ln net.Listener) error {
+func Serve(ctx context.Context, cfg config.Server, log *slog.Logger, ln net.Listener, extractor extraction.Extractor) error {
 	defer ln.Close()
 	db, err := pgxpool.New(ctx, cfg.DatabaseURL)
 	if err != nil {
@@ -39,7 +40,7 @@ func Serve(ctx context.Context, cfg config.Server, log *slog.Logger, ln net.List
 	workers := worker.NewPool(st, log, worker.Config{
 		Workers: cfg.TriageWorkers, Lease: cfg.TriageLease,
 		MaxAttempts: cfg.TriageMaxAttempts, RetryDelay: cfg.TriageRetryDelay, Shutdown: cfg.ShutdownTimeout,
-	}, rules)
+	}, rules, extractor)
 	workersDone := make(chan struct{})
 	workersCtx, stopWorkers := context.WithCancel(ctx)
 	go func() {

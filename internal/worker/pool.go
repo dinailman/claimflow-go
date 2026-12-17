@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/dinailman/claimflow-go/internal/backoff"
+	"github.com/dinailman/claimflow-go/internal/extraction"
 	"github.com/dinailman/claimflow-go/internal/store"
 	"github.com/dinailman/claimflow-go/internal/triage"
 )
@@ -31,18 +32,20 @@ func workTime(limit time.Duration) time.Duration { return limit * 3 / 4 }
 
 // Pool runs a fixed number of workers, which bounds how many cases are triaged at once.
 type Pool struct {
-	store *store.Store
-	log   *slog.Logger
-	cfg   Config
-	rules triage.Rules
-	wake  chan struct{}
+	store     *store.Store
+	log       *slog.Logger
+	cfg       Config
+	rules     triage.Rules
+	wake      chan struct{}
+	extractor extraction.Extractor
+
 	// failedLooks counts database errors in a row while looking for jobs.
 	failedLooks int
 }
 
 // NewPool returns a pool that does nothing until Run.
-func NewPool(st *store.Store, log *slog.Logger, cfg Config, rules triage.Rules) *Pool {
-	return &Pool{store: st, log: log, cfg: cfg, rules: rules, wake: make(chan struct{}, 1)}
+func NewPool(st *store.Store, log *slog.Logger, cfg Config, rules triage.Rules, extractor extraction.Extractor) *Pool {
+	return &Pool{store: st, log: log, cfg: cfg, rules: rules, extractor: extractor, wake: make(chan struct{}, 1)}
 }
 
 // Wake tells the pool that a job is waiting. Call it after the job has committed. It never

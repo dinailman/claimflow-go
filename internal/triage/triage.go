@@ -12,6 +12,11 @@ type Input struct {
 	DeliveredOn        *time.Time // nil when no delivery is recorded
 	ExceptionReport    string     // empty when there is none
 
+	// What the extractor made of the report: its claims, or why it has none. With neither,
+	// a report counts as unread. Assess checks the claims, so callers must not.
+	Claims            *Claims
+	ExtractionFailure string
+
 	// The first earlier case from this carrier with the same invoice number, and the
 	// first earlier case for the same booking. Empty when there is none.
 	SameNumber  EarlierCase
@@ -27,13 +32,15 @@ type EarlierCase struct {
 // Result is what triage concluded.
 type Result struct {
 	Flags          []Flag
+	Extraction     *Extraction // nil only when there is no exception report
 	Recommendation Recommendation
 	Reason         string
 }
 
-// Assess checks the rules and recommends what to do about the flags they raise.
+// Assess checks the rules and the extractor's claims, then recommends what to do about them.
 func (r Rules) Assess(in Input) Result {
 	flags := r.check(in)
-	recommendation, reason := Recommend(in, flags)
-	return Result{Flags: flags, Recommendation: recommendation, Reason: reason}
+	extraction := in.extraction()
+	recommendation, reason := Recommend(in, flags, extraction)
+	return Result{Flags: flags, Extraction: extraction, Recommendation: recommendation, Reason: reason}
 }

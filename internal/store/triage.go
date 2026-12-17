@@ -55,6 +55,11 @@ func (s *Store) SaveTriage(ctx context.Context, job Job, result triage.Result) e
 				return fmt.Errorf("save %s flag: %w", flag.Kind, err)
 			}
 		}
+		if result.Extraction != nil {
+			if err := saveExtraction(ctx, tx, job.CaseID, *result.Extraction); err != nil {
+				return err
+			}
+		}
 		_, err := tx.Exec(ctx, `
 			UPDATE cases SET status = $2, recommendation = $3, recommendation_reason = $4, updated_at = now()
 			WHERE id = $1`, job.CaseID, AwaitingDecision, result.Recommendation, result.Reason)
@@ -66,4 +71,21 @@ func (s *Store) SaveTriage(ctx context.Context, job Job, result triage.Result) e
 			Detail: map[string]any{"recommendation": result.Recommendation, "reason": result.Reason},
 		})
 	})
+}
+
+// saveExtraction leaves the claims NULL when the extraction failed, so that a failure
+// cannot be read as a claim with no confidence.
+func saveExtraction(ctx context.Context, tx pgx.Tx, caseID string, e triage.Extraction) error {
+	var err error
+	if e.FailureReason != "" {
+		_, err = tx.Exec(ctx, `INSERT INTO extractions (case_id, failure_reason) VALUES ($1, $2)`, caseID, e.FailureReason)
+	} else {
+		_, err = tx.Exec(ctx, `
+			INSERT INTO extractions (case_id, category, quoted_clause, quote_verified, confidence)
+			VALUES ($1, $2, $3, $4, $5)`, caseID, e.Category, e.QuotedClause, e.QuoteVerified, e.Confidence)
+	}
+	if err != nil {
+		return fmt.Errorf("save extraction: %w", err)
+	}
+	return nil
 }

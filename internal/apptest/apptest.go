@@ -18,6 +18,7 @@ import (
 
 	"github.com/dinailman/claimflow-go/internal/app"
 	"github.com/dinailman/claimflow-go/internal/config"
+	"github.com/dinailman/claimflow-go/internal/extraction"
 	"github.com/dinailman/claimflow-go/internal/testdb"
 )
 
@@ -41,9 +42,21 @@ func Start(t *testing.T, env Env) *App {
 	return StartOn(t, testdb.New(t), env)
 }
 
+// StartWithExtractor runs the service on its own seeded database with a stand-in for the
+// model, for tests that need a certain answer, failure or delay from it.
+func StartWithExtractor(t *testing.T, env Env, extractor extraction.Extractor) *App {
+	t.Helper()
+	return start(t, testdb.New(t), env, extractor)
+}
+
 // StartOn runs the service on an existing database, to restart it or to run a second
 // instance beside it.
 func StartOn(t *testing.T, db testdb.DB, env Env) *App {
+	t.Helper()
+	return start(t, db, env, extraction.Fake{})
+}
+
+func start(t *testing.T, db testdb.DB, env Env, extractor extraction.Extractor) *App {
 	t.Helper()
 	cfg, err := config.LoadServer(func(key string) string {
 		if v, ok := env[key]; ok {
@@ -63,7 +76,7 @@ func StartOn(t *testing.T, db testdb.DB, env Env) *App {
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	exited := make(chan error, 1)
-	go func() { exited <- app.Serve(ctx, cfg, slog.New(slog.NewTextHandler(t.Output(), nil)), ln) }()
+	go func() { exited <- app.Serve(ctx, cfg, slog.New(slog.NewTextHandler(t.Output(), nil)), ln, extractor) }()
 
 	a := &App{URL: "http://" + ln.Addr().String(), DB: db, t: t}
 	a.Stop = sync.OnceFunc(func() {
@@ -108,6 +121,7 @@ type Case struct {
 	} `json:"booking"`
 	RateDifferenceCents  int64        `json:"rate_difference_cents"`
 	RuleFlags            []RuleFlag   `json:"rule_flags"`
+	Extraction           *Extraction  `json:"extraction"`
 	Recommendation       string       `json:"recommendation"`
 	RecommendationReason string       `json:"recommendation_reason"`
 	SubmittedAt          time.Time    `json:"submitted_at"`
@@ -118,6 +132,15 @@ type Case struct {
 type RuleFlag struct {
 	Kind   string         `json:"kind"`
 	Detail map[string]any `json:"detail"`
+}
+
+// Extraction is what was read from an exception report, or why it could not be read.
+type Extraction struct {
+	FailureReason string  `json:"failure_reason"`
+	Category      string  `json:"category"`
+	QuotedClause  string  `json:"quoted_clause"`
+	QuoteVerified bool    `json:"quote_verified"`
+	Confidence    float64 `json:"confidence"`
 }
 
 // AuditEvent is one entry of a case's audit history.
