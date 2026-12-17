@@ -77,19 +77,20 @@ func TestExpiredLeaseIsPickedUpAndTheOldWorkerRejected(t *testing.T) {
 	}
 }
 
-// failApprovals makes saving an approval fail the first n times, for any process. It
-// breaks the database rather than the service, so the real worker code handles the error.
-func failApprovals(t *testing.T, db testdb.DB, n int) {
+// failResults makes saving a result fail the first n times, for any process. Giving up
+// still works, because manual review is let through. It breaks the database rather than the
+// service, so the real worker code handles the error.
+func failResults(t *testing.T, db testdb.DB, n int) {
 	t.Helper()
 	_, err := db.Owner.Exec(context.Background(), fmt.Sprintf(`
-		CREATE SEQUENCE approvals; -- keeps counting when the transaction rolls back
-		CREATE FUNCTION fail_approval() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER AS $$
+		CREATE SEQUENCE results; -- keeps counting when the transaction rolls back
+		CREATE FUNCTION fail_result() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER AS $$
 		BEGIN
-			IF nextval('public.approvals') <= %d THEN RAISE EXCEPTION 'test failure'; END IF;
+			IF nextval('public.results') <= %d THEN RAISE EXCEPTION 'test failure'; END IF;
 			RETURN NEW;
 		END $$;
-		CREATE TRIGGER fail_approval BEFORE UPDATE ON cases
-			FOR EACH ROW WHEN (NEW.recommendation = 'approve') EXECUTE FUNCTION fail_approval()`, n))
+		CREATE TRIGGER fail_result BEFORE UPDATE ON cases
+			FOR EACH ROW WHEN (NEW.recommendation <> 'manual_review') EXECUTE FUNCTION fail_result()`, n))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -97,7 +98,7 @@ func failApprovals(t *testing.T, db testdb.DB, n int) {
 
 func TestFailedTriageIsRetriedWithIncreasingDelays(t *testing.T) {
 	db, id := waitingCase(t)
-	failApprovals(t, db, 3)
+	failResults(t, db, 3)
 
 	c := apptest.StartOn(t, db, apptest.Env{"TRIAGE_RETRY_DELAY": "400ms"}).WaitForTriage(id)
 
@@ -112,7 +113,7 @@ func TestFailedTriageIsRetriedWithIncreasingDelays(t *testing.T) {
 
 func TestJobsThatFailTogetherAreNotRetriedTogether(t *testing.T) {
 	app := apptest.Start(t, apptest.Env{"TRIAGE_WORKERS": "8", "TRIAGE_RETRY_DELAY": "2s"})
-	failApprovals(t, app.DB, 8)
+	failResults(t, app.DB, 8)
 	ids := make([]string, 8)
 	for i := range ids {
 		ids[i] = app.Submit(apptest.CleanInvoice())
@@ -132,13 +133,32 @@ func TestJobsThatFailTogetherAreNotRetriedTogether(t *testing.T) {
 	}
 }
 
-func TestCaseThatKeepsFailingGoesToManualReview(t *testing.T) {
+func TestCaseThatKeepsFailingGoesToManualReviewWithItsFlags(t *testing.T) {
 	app := apptest.Start(t, apptest.Env{"TRIAGE_RETRY_DELAY": "10ms", "TRIAGE_MAX_ATTEMPTS": "3"})
-	failApprovals(t, app.DB, 1000)
+	failResults(t, app.DB, 1000)
+	overcharged := apptest.CleanInvoice()
+	overcharged.InvoiceCents *= 2
 
-	c := app.WaitForTriage(app.Submit(apptest.CleanInvoice()))
+	c := app.WaitForTriage(app.Submit(overcharged))
 
 	wantGivenUp(t, c, "attempt 3 of 3")
+	if len(c.RuleFlags) != 1 || c.RuleFlags[0].Kind != "overcharge" {
+		t.Errorf("want the overcharge still shown to the reviewer, got %+v", c.RuleFlags)
+	}
+}
+
+// Nothing may stop a case from reaching the reviewer, not even flags that cannot be saved.
+func TestCaseWhoseFlagsCannotBeSavedStillGoesToManualReview(t *testing.T) {
+	app := apptest.Start(t, apptest.Env{"TRIAGE_LEASE": "1s", "TRIAGE_RETRY_DELAY": "10ms", "TRIAGE_MAX_ATTEMPTS": "2"})
+	if _, err := app.DB.Owner.Exec(context.Background(), `REVOKE INSERT ON rule_flags FROM claimflow_app`); err != nil {
+		t.Fatal(err)
+	}
+	overcharged := apptest.CleanInvoice()
+	overcharged.InvoiceCents *= 2
+
+	c := app.WaitForTriage(app.Submit(overcharged))
+
+	wantGivenUp(t, c, "rule checks are missing")
 }
 
 // The process never reports these failures, because it dies first.
@@ -165,18 +185,18 @@ func wantGivenUp(t *testing.T, c apptest.Case, reason string) {
 	}
 }
 
-// holdApprovals makes saving an approval hang until release is called.
-func holdApprovals(t *testing.T, db testdb.DB) (release func()) {
+// holdResults makes saving any result but manual review hang until release is called.
+func holdResults(t *testing.T, db testdb.DB) (release func()) {
 	t.Helper()
 	ctx := context.Background()
 	_, err := db.Owner.Exec(ctx, `
-		CREATE FUNCTION hold_approval() RETURNS trigger LANGUAGE plpgsql AS $$
+		CREATE FUNCTION hold_result() RETURNS trigger LANGUAGE plpgsql AS $$
 		BEGIN
 			PERFORM pg_advisory_xact_lock_shared(1);
 			RETURN NEW;
 		END $$;
-		CREATE TRIGGER hold_approval BEFORE UPDATE ON cases
-			FOR EACH ROW WHEN (NEW.recommendation = 'approve') EXECUTE FUNCTION hold_approval()`)
+		CREATE TRIGGER hold_result BEFORE UPDATE ON cases
+			FOR EACH ROW WHEN (NEW.recommendation <> 'manual_review') EXECUTE FUNCTION hold_result()`)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -207,7 +227,7 @@ func waitForStatus(t *testing.T, app *apptest.App, id, status string) {
 
 func TestTriageThatHangsIsCutOffWithinItsLease(t *testing.T) {
 	app := apptest.Start(t, apptest.Env{"TRIAGE_LEASE": "2s", "TRIAGE_MAX_ATTEMPTS": "1"})
-	holdApprovals(t, app.DB)
+	holdResults(t, app.DB)
 
 	c := app.WaitForTriage(app.Submit(apptest.CleanInvoice()))
 
@@ -219,7 +239,7 @@ func TestTriageThatHangsIsCutOffWithinItsLease(t *testing.T) {
 
 func TestShutdownFinishesCurrentTriageButClaimsNoMore(t *testing.T) {
 	app := apptest.Start(t, apptest.Env{"TRIAGE_WORKERS": "1"})
-	release := holdApprovals(t, app.DB)
+	release := holdResults(t, app.DB)
 	current := app.Submit(apptest.CleanInvoice())
 	waiting := app.Submit(apptest.CleanInvoice())
 	waitForStatus(t, app, current, "triaging")
@@ -251,7 +271,7 @@ func TestShutdownReleasesTriageThatDoesNotFinishInTime(t *testing.T) {
 	// One attempt only: being interrupted by a deploy must not use it up.
 	env := apptest.Env{"SHUTDOWN_TIMEOUT": "2s", "TRIAGE_MAX_ATTEMPTS": "1"}
 	app := apptest.Start(t, env)
-	release := holdApprovals(t, app.DB)
+	release := holdResults(t, app.DB)
 	id := app.Submit(apptest.CleanInvoice())
 	waitForStatus(t, app, id, "triaging")
 
@@ -273,7 +293,7 @@ func TestShutdownReleasesTriageThatDoesNotFinishInTime(t *testing.T) {
 func TestIdleWorkersSendNoQueries(t *testing.T) {
 	const lease = time.Second
 	app := apptest.Start(t, apptest.Env{"TRIAGE_LEASE": lease.String(), "TRIAGE_RETRY_DELAY": "100ms"})
-	failApprovals(t, app.DB, 1)
+	failResults(t, app.DB, 1)
 	app.WaitForTriage(app.Submit(apptest.CleanInvoice()))
 	time.Sleep(500 * time.Millisecond) // let the workers see that nothing is left
 

@@ -157,7 +157,7 @@ func (p *Pool) run(recordCtx, workCtx context.Context, job store.Job, claimedAt 
 		err = p.store.ReleaseJob(recordCtx, job)
 	case job.Attempt >= p.cfg.MaxAttempts || backoff.IsPermanent(err):
 		log.Error("triage failed, sending the case to manual review", "error", err)
-		err = p.store.SaveTriage(recordCtx, job, p.gaveUp(job))
+		err = p.store.SaveTriage(recordCtx, job, p.gaveUp(recordCtx, job))
 	default:
 		delay := backoff.Delay(p.cfg.RetryDelay, job.Attempt)
 		log.Warn("triage failed, will retry", "delay", delay, "error", err)
@@ -177,11 +177,22 @@ func (p *Pool) attempt(ctx context.Context, job store.Job) error {
 	return p.triageCase(ctx, job)
 }
 
-// gaveUp leaves the error out, because the reason is shown to reviewers.
-func (p *Pool) gaveUp(job store.Job) triage.Result {
-	last := min(job.Attempt, p.cfg.MaxAttempts)
-	return triage.Result{
+// gaveUp is the result for a case that could not be triaged. It leaves the error out,
+// because the reason is shown to reviewers.
+func (p *Pool) gaveUp(ctx context.Context, job store.Job) triage.Result {
+	result := triage.Result{
 		Recommendation: triage.ManualReview,
-		Reason:         fmt.Sprintf("Automatic triage failed on attempt %d of %d.", last, p.cfg.MaxAttempts),
+		Reason: fmt.Sprintf("Automatic triage failed on attempt %d of %d.",
+			min(job.Attempt, p.cfg.MaxAttempts), p.cfg.MaxAttempts),
 	}
+	// Reviewers still get the rule flags, but only one try is made. If it fails, the job is
+	// claimed past its last attempt, and then nothing may keep the case from its reviewer.
+	if job.Attempt <= p.cfg.MaxAttempts {
+		if in, err := p.store.TriageInput(ctx, job.CaseID); err == nil {
+			result.Flags = p.rules.Assess(in).Flags
+			return result
+		}
+	}
+	result.Reason += " The results of the rule checks are missing."
+	return result
 }
