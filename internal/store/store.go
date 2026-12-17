@@ -1,7 +1,14 @@
 package store
 
 import (
+	"errors"
+
 	"github.com/jackc/pgx/v5/pgxpool"
+)
+
+var (
+	ErrUnknownBooking = errors.New("unknown booking")
+	ErrUnknownCase    = errors.New("unknown case")
 )
 
 // Store runs queries as the restricted role.

@@ -2,10 +2,12 @@ package store
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/dinailman/claimflow-go/internal/triage"
 )
@@ -63,17 +65,37 @@ func scanCase(row pgx.CollectableRow) (Case, error) {
 	return c, err
 }
 
-// Case reads one case with its audit history.
+// Case reads one case with its audit history. It returns ErrUnknownCase if there is none.
 func (s *Store) Case(ctx context.Context, id string) (Case, error) {
-	rows, err := s.db.Query(ctx, selectCase+` WHERE cs.id = $1`, id)
+	var uuid pgtype.UUID
+	if err := uuid.Scan(id); err != nil {
+		return Case{}, ErrUnknownCase
+	}
+	rows, err := s.db.Query(ctx, selectCase+` WHERE cs.id = $1`, uuid)
 	if err != nil {
 		return Case{}, fmt.Errorf("read case: %w", err)
 	}
 	c, err := pgx.CollectExactlyOneRow(rows, scanCase)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Case{}, ErrUnknownCase
+	}
 	if err != nil {
 		return Case{}, fmt.Errorf("read case: %w", err)
 	}
 	// Read after the case, so the history is never behind the status shown with it.
 	c.AuditHistory, err = s.auditHistory(ctx, c.ID)
 	return c, err
+}
+
+// RecentCases lists up to limit cases, newest first.
+func (s *Store) RecentCases(ctx context.Context, limit int) ([]Case, error) {
+	rows, err := s.db.Query(ctx, selectCase+` ORDER BY cs.seq DESC LIMIT $1`, limit)
+	if err != nil {
+		return nil, fmt.Errorf("list cases: %w", err)
+	}
+	cases, err := pgx.CollectRows(rows, scanCase)
+	if err != nil {
+		return nil, fmt.Errorf("list cases: %w", err)
+	}
+	return cases, nil
 }

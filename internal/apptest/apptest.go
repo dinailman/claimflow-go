@@ -179,6 +179,18 @@ func (a *App) Case(id string) Case {
 	return c
 }
 
+// Cases lists recent cases.
+func (a *App) Cases() []Case {
+	a.t.Helper()
+	var list struct {
+		Cases []Case `json:"cases"`
+	}
+	if status := a.Call("GET", "/api/cases", nil, nil, &list); status != http.StatusOK {
+		a.t.Fatalf("list cases: status %d", status)
+	}
+	return list.Cases
+}
+
 // WaitForTriage polls until a worker has triaged the case.
 func (a *App) WaitForTriage(id string) Case {
 	a.t.Helper()

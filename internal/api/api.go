@@ -26,6 +26,7 @@ func (a *API) Handler() http.Handler {
 		_, _ = io.WriteString(w, `{"status":"ok"}`)
 	})
 	mux.HandleFunc("POST /api/cases", a.submitCase)
+	mux.HandleFunc("GET /api/cases", a.listCases)
 	mux.HandleFunc("GET /api/cases/{id}", a.readCase)
 	return mux
 }

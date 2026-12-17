@@ -2,6 +2,7 @@ package api
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 
 	"github.com/dinailman/claimflow-go/internal/store"
@@ -33,6 +34,13 @@ func (a *API) submitCase(w http.ResponseWriter, r *http.Request) {
 		InvoiceCents:     req.InvoiceCents,
 		ExceptionReport:  req.ExceptionReport,
 	})
+	if errors.Is(err, store.ErrUnknownBooking) {
+		a.writeJSON(w, http.StatusUnprocessableEntity, errorBody{
+			Error:  "the submission is not valid",
+			Fields: map[string]string{"booking_reference": "no booking has this reference"},
+		})
+		return
+	}
 	if err != nil {
 		a.internalError(w, r, err)
 		return

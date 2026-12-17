@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"github.com/jackc/pgx/v5"
@@ -15,7 +16,8 @@ type Submission struct {
 	ExceptionReport  string // empty when there is none
 }
 
-// Submit saves a case and its triage job together and returns the case ID.
+// Submit saves a case and its triage job together and returns the case ID. It returns
+// ErrUnknownBooking if the booking does not exist.
 func (s *Store) Submit(ctx context.Context, sub Submission) (caseID string, err error) {
 	err = pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
 		// Locking the carrier puts its invoices in one definite order: a case's seq is
@@ -25,6 +27,9 @@ func (s *Store) Submit(ctx context.Context, sub Submission) (caseID string, err 
 			SELECT b.id, c.id FROM bookings b JOIN carriers c ON c.id = b.carrier_id
 			WHERE b.reference = $1
 			FOR UPDATE OF c`, sub.BookingReference).Scan(&bookingID, &carrierID)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrUnknownBooking
+		}
 		if err != nil {
 			return fmt.Errorf("find booking: %w", err)
 		}
