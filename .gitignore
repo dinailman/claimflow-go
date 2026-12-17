@@ -6,3 +6,5 @@
 .vscode/
 .DS_Store
 /.claude/worktrees/
+# Answers to practice cases, which change with every prompt that is tried
+/evals/practice-recordings/

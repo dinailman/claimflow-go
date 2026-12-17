@@ -1,0 +1,26 @@
+[
+  {
+    "id": "synthetic-crushed",
+    "why": "Test data for the runner. Never shown to a real model.",
+    "report": ["Synthetic report one.", "Two boxes arrived crushed."],
+    "booking": {"agreed_rate_cents": 100000, "promised_delivery_on": "2026-01-05", "delivered_on": "2026-01-05"},
+    "invoice_cents": 100000,
+    "expect": {"category": "damage", "quote_contains": ["crushed"], "recommendation": "dispute"}
+  },
+  {
+    "id": "synthetic-missing",
+    "why": "Test data for the runner. Never shown to a real model.",
+    "report": ["Synthetic report two. One box is missing."],
+    "booking": {"agreed_rate_cents": 100000, "promised_delivery_on": "2026-01-05", "delivered_on": "2026-01-05"},
+    "invoice_cents": 100000,
+    "expect": {"category": "shortage", "quote_contains": ["is missing"], "recommendation": "dispute"}
+  },
+  {
+    "id": "synthetic-fine",
+    "why": "Test data for the runner. Never shown to a real model.",
+    "report": ["Synthetic report three. Everything is fine."],
+    "booking": {"agreed_rate_cents": 100000, "promised_delivery_on": "2026-01-05", "delivered_on": "2026-01-05"},
+    "invoice_cents": 100000,
+    "expect": {"category": "other", "quote_contains": ["is fine"], "recommendation": "manual_review"}
+  }
+]
