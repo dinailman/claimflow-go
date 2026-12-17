@@ -112,7 +112,9 @@ func TestFailedTriageIsRetriedWithIncreasingDelays(t *testing.T) {
 }
 
 func TestJobsThatFailTogetherAreNotRetriedTogether(t *testing.T) {
-	app := apptest.Start(t, apptest.Env{"TRIAGE_WORKERS": "8", "TRIAGE_RETRY_DELAY": "2s"})
+	// Long enough that a jump of the wall clock, which makes waiting jobs due at once, cannot
+	// hide the spread.
+	app := apptest.Start(t, apptest.Env{"TRIAGE_WORKERS": "8", "TRIAGE_RETRY_DELAY": "4s"})
 	failResults(t, app.DB, 8)
 	ids := make([]string, 8)
 	for i := range ids {
