@@ -17,6 +17,9 @@ type Server struct {
 	// TriageWorkers is how many cases are triaged at once. With 0 the service accepts
 	// cases and leaves them pending.
 	TriageWorkers int
+	// OverchargeToleranceBPS is how far above the agreed rate an invoice may go before
+	// it is flagged, in basis points: 200 is 2%.
+	OverchargeToleranceBPS int
 }
 
 // Migration configures the migrate and seed commands.
@@ -41,9 +44,10 @@ func LoadServer(getenv func(string) string) (Server, error) {
 		return n
 	}
 	cfg := Server{
-		DatabaseURL:   getenv("DATABASE_URL"),
-		Port:          number("PORT", 8090, 1, 65535),
-		TriageWorkers: number("TRIAGE_WORKERS", 4, 0, 32),
+		DatabaseURL:            getenv("DATABASE_URL"),
+		Port:                   number("PORT", 8090, 1, 65535),
+		TriageWorkers:          number("TRIAGE_WORKERS", 4, 0, 32),
+		OverchargeToleranceBPS: number("OVERCHARGE_TOLERANCE_BPS", 200, 0, 10_000),
 	}
 	if cfg.DatabaseURL == "" {
 		errs = append(errs, errors.New("DATABASE_URL is required"))
