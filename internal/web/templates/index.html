@@ -21,7 +21,7 @@
   <tbody>
   {{range .Cases}}
   <tr>
-    <th scope="row" data-label="Invoice"><a href="/cases/{{.ID}}">{{.InvoiceNumber}}</a></th>
+    <th scope="row" data-label="Invoice"><a id="case-{{.ID}}" href="/cases/{{.ID}}">{{.InvoiceNumber}}</a></th>
     <td data-label="Carrier and booking">{{.Booking.Carrier}} <span class="muted">· {{.Booking.Reference}}</span></td>
     <td data-label="Amount" class="num">{{dollars .InvoiceCents}}</td>
     <td data-label="Recommendation">{{if .Recommendation}}<span class="chip suggest">Suggests {{recommendation .Recommendation}}</span>{{else}}<span class="muted">Not yet</span>{{end}}</td>

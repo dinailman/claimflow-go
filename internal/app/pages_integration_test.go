@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -113,6 +114,8 @@ func TestLandingListsCasesWithStatusAndRecommendation(t *testing.T) {
 	p := browse(t, app, "/", nil, nil)
 
 	p.mustContain(t, "/cases/"+id, "INV-1", "$1,250.00", "Suggests Approve", "Awaiting decision", "Northline Freight")
+	// The list is replaced while it updates, and only a link with an ID keeps the focus.
+	p.mustContain(t, `<a id="case-`+id+`" href="/cases/`+id+`">`)
 	p.mustNotContain(t, "hx-trigger") // nothing is in progress, so nothing polls
 }
 
@@ -132,9 +135,9 @@ func TestUpdatesStopOnceTriageFinishes(t *testing.T) {
 	}
 }
 
-// What a browser does with a response is decided by the htmx settings in the page: the
-// first rule that matches the status applies.
-func TestOnlyARefusedDecisionReplacesTheCaseOnAnError(t *testing.T) {
+// What a browser does with an update is decided by the htmx settings in the page. Only a
+// refused decision replaces the case on an error: the first rule that matches applies.
+func TestPageSettingsForUpdates(t *testing.T) {
 	app := apptest.Start(t, nil)
 	body := browse(t, app, "/", nil, nil).body
 	_, rest, _ := strings.Cut(body, `name="htmx-config" content='`)
@@ -144,9 +147,14 @@ func TestOnlyARefusedDecisionReplacesTheCaseOnAnError(t *testing.T) {
 			Code string
 			Swap bool
 		}
+		AttributesToSettle []string
 	}
 	if err := json.Unmarshal([]byte(settings), &config); err != nil {
 		t.Fatal(err)
+	}
+	// Dragging the reason box gives it a style attribute, which the policy forbids copying.
+	if len(config.AttributesToSettle) == 0 || slices.Contains(config.AttributesToSettle, "style") {
+		t.Errorf("want styles not copied, got %v", config.AttributesToSettle)
 	}
 	for status, want := range map[string]bool{"200": true, "409": true, "422": true, "404": false, "429": false, "500": false, "502": false} {
 		for _, rule := range config.ResponseHandling {
