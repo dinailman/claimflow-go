@@ -17,6 +17,7 @@ import (
 	"github.com/dinailman/claimflow-go/internal/auth"
 	"github.com/dinailman/claimflow-go/internal/config"
 	"github.com/dinailman/claimflow-go/internal/store"
+	"github.com/dinailman/claimflow-go/internal/triage"
 	"github.com/dinailman/claimflow-go/internal/worker"
 )
 
@@ -36,7 +37,8 @@ func Serve(ctx context.Context, cfg config.Server, log *slog.Logger, ln net.List
 	}
 
 	st := store.New(db)
-	workers := worker.NewPool(st, log, cfg.TriageWorkers)
+	rules := triage.Rules{OverchargeToleranceBPS: int64(cfg.OverchargeToleranceBPS)}
+	workers := worker.NewPool(st, log, cfg.TriageWorkers, rules)
 	workersDone := make(chan struct{})
 	workersCtx, stopWorkers := context.WithCancel(ctx)
 	go func() {

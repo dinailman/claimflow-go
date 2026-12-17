@@ -21,6 +21,9 @@ type Server struct {
 	// ClientIPHeader names the header in which a trusted proxy states the client's
 	// address. Empty means that clients connect directly.
 	ClientIPHeader string
+	// OverchargeToleranceBPS is how far above the agreed rate an invoice may go before
+	// it is flagged, in basis points: 200 is 2%.
+	OverchargeToleranceBPS int
 }
 
 // Migration configures the migrate and seed commands.
@@ -45,9 +48,10 @@ func LoadServer(getenv func(string) string) (Server, error) {
 		return n
 	}
 	cfg := Server{
-		DatabaseURL:   getenv("DATABASE_URL"),
-		Port:          number("PORT", 8090, 1, 65535),
-		TriageWorkers: number("TRIAGE_WORKERS", 4, 0, 32),
+		DatabaseURL:            getenv("DATABASE_URL"),
+		Port:                   number("PORT", 8090, 1, 65535),
+		TriageWorkers:          number("TRIAGE_WORKERS", 4, 0, 32),
+		OverchargeToleranceBPS: number("OVERCHARGE_TOLERANCE_BPS", 200, 0, 10_000),
 	}
 	if cfg.DatabaseURL == "" {
 		errs = append(errs, errors.New("DATABASE_URL is required"))
