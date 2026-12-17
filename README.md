@@ -17,6 +17,8 @@ make test              # no database, network or API key needed
 make test-integration  # starts PostgreSQL in Docker
 ```
 
+PostgreSQL is published on port 15440. If something else already uses it, choose another, for example `POSTGRES_PORT=15441 make up`.
+
 Submit an invoice, then read the case it creates. Resending with the same
 `Idempotency-Key` returns the same case; sending different content under it is refused. Every field here is required, and
 USD is the only currency accepted.

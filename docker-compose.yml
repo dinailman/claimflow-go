@@ -11,7 +11,7 @@ services:
       POSTGRES_USER: claimflow
       POSTGRES_PASSWORD: owner-dev-password
       POSTGRES_DB: claimflow
-    ports: ["127.0.0.1:15440:5432"]
+    ports: ["127.0.0.1:${POSTGRES_PORT:-15440}:5432"]
     volumes: ["pgdata:/var/lib/postgresql/data"]
     healthcheck:
       # Over TCP: the image's init phase only listens on the socket.
