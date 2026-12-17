@@ -1,0 +1,179 @@
+{{define "content"}}
+<p class="crumb"><a href="/">&larr; All cases</a></p>
+{{template "live" .}}
+{{end}}
+
+{{define "live"}}<div id="case-live" {{if .Polling}}hx-get="/cases/{{.Case.ID}}/live" hx-trigger="every 2s" hx-swap="outerHTML"{{end}}>
+<header class="case-head">
+  <div>
+    <h1>Invoice {{.Case.InvoiceNumber}}</h1>
+    <p class="muted">{{.Case.Booking.Carrier}} · booking {{.Case.Booking.Reference}} · submitted <time datetime="{{.Case.SubmittedAt.UTC.Format "2006-01-02T15:04:05Z"}}">{{when .Case.SubmittedAt}}</time></p>
+  </div>
+  <p class="chip status-{{.Case.Status}} large" role="status"><span aria-hidden="true">{{statusGlyph .Case.Status}}</span> {{status .Case.Status}}</p>
+</header>
+{{if .Polling}}<p class="progress">Triage is running. This page updates by itself and stops when triage finishes.</p>{{end}}
+
+<section class="verdict" aria-label="Recommendation and decision">
+  <div class="panel suggestion">
+    <h2>Recommendation</h2>
+    <p class="eyebrow">The system's suggestion</p>
+    {{if .Case.Recommendation}}
+      <p><span class="chip suggest large">Suggests {{recommendation .Case.Recommendation}}</span></p>
+      <p>{{.Case.RecommendationReason}}</p>
+    {{else}}
+      <p class="muted">Available when triage finishes.</p>
+    {{end}}
+  </div>
+  <div class="panel decision" id="decision">
+    <h2>Decision</h2>
+    <p class="eyebrow">A reviewer's final choice</p>
+    {{if .Form.Notice}}<p class="error" role="alert"><span aria-hidden="true">!</span> {{.Form.Notice}}</p>{{end}}
+    {{if .Decided}}
+      <p><span class="chip final large status-{{.Case.Status}}"><span aria-hidden="true">{{statusGlyph .Case.Status}}</span> {{status .Case.Status}}</span></p>
+      <p>{{.Decided.By}}, <time datetime="{{.Decided.At.UTC.Format "2006-01-02T15:04:05Z"}}">{{when .Decided.At}}</time></p>
+      <p>{{if .Decided.Override}}Override: this went against the recommendation.{{else if eq (printf "%s" .Case.Recommendation) "manual_review"}}The system had no approve or dispute recommendation.{{else}}This followed the recommendation.{{end}}</p>
+      {{if .Decided.Reason}}<p><strong>Reason:</strong> {{.Decided.Reason}}</p>{{end}}
+    {{else if eq (printf "%s" .Case.Status) "awaiting_decision"}}
+      {{if .Viewer}}{{template "decision-form" .}}{{else}}
+        <p>Log in as a reviewer to decide this case.</p>
+        <p><a class="button primary" href="/login?next=/cases/{{.Case.ID}}">Log in to decide</a></p>
+      {{end}}
+    {{else if .Polling}}
+      <p class="muted">Available when triage finishes.</p>
+    {{else}}
+      <p>{{status .Case.Status}}.</p>
+    {{end}}
+  </div>
+</section>
+
+<section class="grid2" aria-label="Invoice and booking">
+  <div class="panel">
+    <h2>Carrier invoice</h2>
+    <dl class="facts">
+      <div><dt>Invoice number</dt><dd>{{.Case.InvoiceNumber}}</dd></div>
+      <div><dt>Amount invoiced</dt><dd class="num">{{dollars .Case.InvoiceCents}}</dd></div>
+      <div><dt>Compared with the agreed rate</dt><dd>{{difference .Case.RateDifferenceCents}}</dd></div>
+    </dl>
+  </div>
+  <div class="panel">
+    <h2>Booking</h2>
+    <dl class="facts">
+      <div><dt>Reference</dt><dd>{{.Case.Booking.Reference}}</dd></div>
+      <div><dt>Carrier</dt><dd>{{.Case.Booking.Carrier}}</dd></div>
+      <div><dt>Route</dt><dd>{{.Case.Booking.Origin}} to {{.Case.Booking.Destination}}</dd></div>
+      <div><dt>Agreed rate</dt><dd class="num">{{dollars .Case.Booking.AgreedRateCents}}</dd></div>
+      <div><dt>Promised delivery</dt><dd>{{.Case.Booking.PromisedDeliveryOn}}</dd></div>
+      <div><dt>Delivered</dt><dd>{{if .Case.Booking.DeliveredOn}}{{.Case.Booking.DeliveredOn}}{{else}}No delivery recorded{{end}}</dd></div>
+    </dl>
+  </div>
+</section>
+
+<section class="panel" aria-labelledby="flags">
+  <h2 id="flags">Rule flags</h2>
+  {{if .Case.RuleFlags}}
+    <ul class="flags">
+    {{range .Case.RuleFlags}}
+      <li><strong>{{flagTitle .Kind}}</strong> <span>{{flagText .}}</span>{{if .Detail.EarlierCaseID}} <a href="/cases/{{.Detail.EarlierCaseID}}">See that case</a>{{end}}</li>
+    {{end}}
+    </ul>
+  {{else if .Polling}}
+    <p class="muted">Checked during triage.</p>
+  {{else}}
+    <p>No rule flags. The invoice matches the booking.</p>
+  {{end}}
+</section>
+
+<section class="panel" aria-labelledby="report">
+  <h2 id="report">Exception report</h2>
+  {{if .Case.ExceptionReport}}
+    <blockquote class="report">{{.Report.Before}}{{if .Report.Marked}}<mark><span class="sr-only">Quoted clause: </span>{{.Report.Quote}}</mark>{{.Report.After}}{{end}}</blockquote>
+    <p class="muted">Shown exactly as submitted, as plain text.</p>
+  {{else}}
+    <p>No exception report was submitted.</p>
+  {{end}}
+</section>
+
+{{if .Case.ExceptionReport}}
+<section class="panel" aria-labelledby="extraction">
+  <h2 id="extraction">Extraction</h2>
+  <p class="eyebrow">What the report says, not what to do about it</p>
+  {{with .Case.Extraction}}
+    {{if .FailureReason}}
+      <p class="error"><span aria-hidden="true">!</span> <strong>The report could not be read automatically.</strong> {{.FailureReason}}</p>
+      <p class="muted">No category, quote or confidence is available, so nothing from the report counts as evidence.</p>
+    {{else}}
+      <dl class="facts">
+        <div><dt>Dispute category</dt><dd>{{category .Category}}</dd></div>
+        <div><dt>Confidence</dt><dd>{{percent .Confidence}}</dd></div>
+        <div><dt>Quoted clause</dt><dd>
+          <q class="quote">{{.QuotedClause}}</q>
+          {{if .QuoteVerified}}<span class="chip good"><span aria-hidden="true">✓</span> Found in the report, marked above</span>
+          {{else}}<span class="chip warn"><span aria-hidden="true">!</span> Not found in the report. It does not count as evidence.</span>{{end}}
+        </dd></div>
+      </dl>
+    {{end}}
+  {{else}}
+    <p class="muted">{{if $.Polling}}The report is read during triage.{{else}}No extraction was recorded.{{end}}</p>
+  {{end}}
+</section>
+{{end}}
+
+<section class="panel" aria-labelledby="history">
+  <h2 id="history">Audit history</h2>
+  <ol class="timeline">
+  {{range .Case.AuditHistory}}
+    <li>
+      <time datetime="{{.OccurredAt.UTC.Format "2006-01-02T15:04:05Z"}}">{{when .OccurredAt}}</time>
+      <strong>{{event .Kind}}</strong> by {{actor .Actor}}
+      {{if .ToStatus}}<span class="muted">{{if .FromStatus}}{{status .FromStatus}} &rarr; {{end}}{{status .ToStatus}}</span>{{end}}
+    </li>
+  {{end}}
+  </ol>
+</section>
+
+<section class="panel" aria-labelledby="usage">
+  <h2 id="usage">Model usage</h2>
+  {{if .Calls}}
+    <table class="usage">
+      <caption class="sr-only">Requests to a model for this case</caption>
+      <thead><tr><th scope="col">Attempt</th><th scope="col">Model</th><th scope="col">Outcome</th><th scope="col" class="num">Tokens in / out</th><th scope="col" class="num">Time</th><th scope="col" class="num">Estimated cost</th></tr></thead>
+      <tbody>
+      {{range .Calls}}
+        <tr><td data-label="Attempt">{{.Attempt}}</td><td data-label="Model">{{.Provider}} {{.Model}}</td><td data-label="Outcome">{{outcome .Outcome}}</td><td data-label="Tokens in / out" class="num">{{.InputTokens}} / {{.OutputTokens}}</td><td data-label="Time" class="num">{{.LatencyMS}} ms</td><td data-label="Estimated cost" class="num">{{microDollars .CostMicroUSD}}</td></tr>
+      {{end}}
+      </tbody>
+      <tfoot><tr><th scope="row" colspan="5">Total, estimated</th><td class="num">{{microDollars .CostMicroUSD}}</td></tr></tfoot>
+    </table>
+    <p class="muted">Cost is an estimate at list price, even when a free tier means nothing was charged.</p>
+  {{else}}
+    <p>No model requests are recorded for this case.</p>
+    <p class="muted">A case without an exception report never uses a model. Where one does, each request appears here with an estimated cost at list price.</p>
+  {{end}}
+</section>
+</div>{{end}}
+
+{{define "decision-form"}}
+<form method="post" action="/cases/{{.Case.ID}}/decision" hx-post="/cases/{{.Case.ID}}/decision" hx-target="#case-live" hx-swap="outerHTML" hx-disabled-elt="find button" class="stack">
+  {{$manual := eq (printf "%s" .Case.Recommendation) "manual_review"}}
+  {{if $manual}}
+    <label for="reason">Reason <span class="req">(required)</span></label>
+    <p class="hint" id="reason-hint">There is no approve or dispute recommendation, so say why you chose.</p>
+    <textarea id="reason" name="reason" rows="4" maxlength="2000" required aria-describedby="reason-hint{{if .Form.Problems.reason}} reason-error{{end}}" {{if .Form.Problems.reason}}aria-invalid="true"{{end}}>{{.Form.Reason}}</textarea>
+    {{if .Form.Problems.reason}}<p class="error" id="reason-error" role="alert"><span aria-hidden="true">!</span> Reason {{.Form.Problems.reason}}.</p>{{end}}
+  {{else}}
+    <details {{if or .Form.Problems.reason .Form.Reason}}open{{end}}>
+      <summary>Add a reason</summary>
+      <p class="hint" id="reason-hint">Needed only if you choose against the recommendation ({{recommendation .Case.Recommendation}}).</p>
+      <label for="reason" class="sr-only">Reason</label>
+      <textarea id="reason" name="reason" rows="4" maxlength="2000" aria-describedby="reason-hint{{if .Form.Problems.reason}} reason-error{{end}}" {{if .Form.Problems.reason}}aria-invalid="true"{{end}}>{{.Form.Reason}}</textarea>
+    </details>
+    {{if .Form.Problems.reason}}<p class="error" id="reason-error" role="alert"><span aria-hidden="true">!</span> A reason is required because you chose against the recommendation. Add one, then choose again.</p>{{end}}
+  {{end}}
+  {{if .Form.Problems.decision}}<p class="error" role="alert"><span aria-hidden="true">!</span> Decision {{.Form.Problems.decision}}.</p>{{end}}
+  <div class="actions">
+    <button type="submit" name="decision" value="approve" class="approve">Approve for payment{{if eq (printf "%s" .Case.Recommendation) "approve"}} <span class="sub">(recommended)</span>{{end}}</button>
+    <button type="submit" name="decision" value="dispute" class="dispute">Dispute invoice{{if eq (printf "%s" .Case.Recommendation) "dispute"}} <span class="sub">(recommended)</span>{{end}}</button>
+  </div>
+  <p class="hint">A decision is final and cannot be changed.</p>
+</form>
+{{end}}

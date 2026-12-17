@@ -1,0 +1,37 @@
+{{define "content"}}
+<section class="intro">
+  <h1>Carrier invoices, checked before anyone pays</h1>
+  <p>ClaimFlow compares each carrier invoice with its booking and reads any exception report. It then <strong>recommends</strong> approving or disputing it, and a <strong>reviewer decides</strong>.</p>
+  <dl class="key">
+    <div><dt><span class="chip suggest">Suggests</span> Recommendation</dt><dd>The system's suggestion. It never pays or disputes anything.</dd></div>
+    <div><dt><span class="chip final"><span aria-hidden="true">✓</span> Approved</span> Decision</dt><dd>A reviewer's final choice. It cannot be changed.</dd></div>
+  </dl>
+</section>
+<section aria-labelledby="recent">
+  <h2 id="recent">Recent cases</h2>
+  {{template "cases" .}}
+</section>
+{{end}}
+
+{{define "cases"}}<div id="cases" {{if .Polling}}hx-get="/fragments/cases" hx-trigger="every 2s" hx-swap="outerHTML"{{end}}>
+{{if .Cases}}
+<table class="cases">
+  <caption class="sr-only">Recent cases, newest first</caption>
+  <thead><tr><th scope="col">Invoice</th><th scope="col">Carrier and booking</th><th scope="col" class="num">Amount</th><th scope="col">Recommendation</th><th scope="col">Status</th><th scope="col">Submitted</th></tr></thead>
+  <tbody>
+  {{range .Cases}}
+  <tr>
+    <th scope="row" data-label="Invoice"><a href="/cases/{{.ID}}">{{.InvoiceNumber}}</a></th>
+    <td data-label="Carrier and booking">{{.Booking.Carrier}} <span class="muted">· {{.Booking.Reference}}</span></td>
+    <td data-label="Amount" class="num">{{dollars .InvoiceCents}}</td>
+    <td data-label="Recommendation">{{if .Recommendation}}<span class="chip suggest">Suggests {{recommendation .Recommendation}}</span>{{else}}<span class="muted">Not yet</span>{{end}}</td>
+    <td data-label="Status"><span class="chip status-{{.Status}}"><span aria-hidden="true">{{statusGlyph .Status}}</span> {{status .Status}}</span></td>
+    <td data-label="Submitted"><time datetime="{{.SubmittedAt.UTC.Format "2006-01-02T15:04:05Z"}}">{{when .SubmittedAt}}</time></td>
+  </tr>
+  {{end}}
+  </tbody>
+</table>
+{{else}}
+<p class="empty">No cases yet. Submit a carrier invoice with <code>POST /v1/cases</code> and it will appear here.</p>
+{{end}}
+</div>{{end}}

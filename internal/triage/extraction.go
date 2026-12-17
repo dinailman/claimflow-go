@@ -1,6 +1,7 @@
 package triage
 
 import (
+	"slices"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -81,21 +82,61 @@ func checkClaims(report string, claims Claims) *Extraction {
 // quoteAppears reports whether the report contains the quote as whole words, ignoring
 // case and the amount of spacing. Punctuation inside the quote must match.
 func quoteAppears(report, quote string) bool {
-	text, want := normalise(report), normalise(quote)
-	if !strings.ContainsFunc(string(want), isWordRune) {
-		return false
-	}
-	for start := 0; start+len(want) <= len(text); start++ {
-		end := start + len(want)
-		if string(text[start:end]) == string(want) && !splitsWord(text, start) && !splitsWord(text, end) {
-			return true
-		}
-	}
-	return false
+	_, _, found := QuoteSpan(report, quote)
+	return found
 }
 
-func normalise(s string) []rune {
-	return []rune(strings.ToLower(strings.Join(strings.Fields(s), " ")))
+// QuoteSpan finds the first place the quote appears in the report under the rule above
+// and returns it as byte offsets into the original report, so that a page can mark the
+// words as written. Verification uses this same function, so what is marked is exactly
+// what was verified.
+func QuoteSpan(report, quote string) (start, end int, found bool) {
+	text, want := normalise(report), normalise(quote).runes
+	if !slices.ContainsFunc(want, isWordRune) {
+		return 0, 0, false
+	}
+	for i := 0; i+len(want) <= len(text.runes); i++ {
+		j := i + len(want)
+		if slices.Equal(text.runes[i:j], want) && !splitsWord(text.runes, i) && !splitsWord(text.runes, j) {
+			return text.starts[i], text.ends[j-1], true
+		}
+	}
+	return 0, 0, false
+}
+
+// normalised is lower-cased text with each run of whitespace collapsed to one space and
+// the ends trimmed. starts and ends give, for each rune, the byte range of the original
+// text it came from, so a match can be traced back to the words as written.
+type normalised struct {
+	runes        []rune
+	starts, ends []int
+}
+
+func normalise(s string) normalised {
+	var n normalised
+	for i, r := range s {
+		size := utf8.RuneLen(r)
+		if r == utf8.RuneError {
+			size = 1
+		}
+		if unicode.IsSpace(r) {
+			switch {
+			case len(n.runes) == 0:
+				// leading whitespace is dropped
+			case n.runes[len(n.runes)-1] == ' ':
+				n.ends[len(n.ends)-1] = i + size
+			default:
+				n.runes, n.starts, n.ends = append(n.runes, ' '), append(n.starts, i), append(n.ends, i+size)
+			}
+			continue
+		}
+		n.runes, n.starts, n.ends = append(n.runes, unicode.ToLower(r)), append(n.starts, i), append(n.ends, i+size)
+	}
+	// Trailing whitespace is dropped too.
+	if k := len(n.runes); k > 0 && n.runes[k-1] == ' ' {
+		n.runes, n.starts, n.ends = n.runes[:k-1], n.starts[:k-1], n.ends[:k-1]
+	}
+	return n
 }
 
 // splitsWord reports whether cutting text before index i would cut a word in two.

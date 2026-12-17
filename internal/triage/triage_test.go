@@ -377,3 +377,31 @@ func TestEveryCombinationOfEvidence(t *testing.T) {
 		t.Errorf("want all three recommendations to occur, got %v", tried)
 	}
 }
+
+func TestQuoteSpanFindsTheOriginalWords(t *testing.T) {
+	tests := []struct {
+		name, report, quote, want string
+		found                     bool
+	}{
+		{"exact", "Two pallets were crushed on arrival.", "pallets were crushed", "pallets were crushed", true},
+		{"case differs", "Two Pallets WERE crushed.", "pallets were crushed", "Pallets WERE crushed", true},
+		{"spacing differs", "Two pallets \n  were   crushed.", "pallets were crushed", "pallets \n  were   crushed", true},
+		{"spacing in the quote differs", "Two pallets were crushed.", "pallets   were\tcrushed", "pallets were crushed", true},
+		{"after multibyte text", "Überschreitung: Ärger — crushed box", "crushed box", "crushed box", true},
+		{"later occurrence when the first splits a word", "scarred, then a car hit it", "car", "car", true},
+		{"not a whole word", "The cartons arrived", "cart", "", false},
+		{"absent", "All fine.", "crushed", "", false},
+		{"empty quote", "All fine.", "", "", false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			start, end, found := triage.QuoteSpan(tt.report, tt.quote)
+			if found != tt.found {
+				t.Fatalf("found = %v, want %v", found, tt.found)
+			}
+			if found && tt.report[start:end] != tt.want {
+				t.Errorf("span = %q, want %q", tt.report[start:end], tt.want)
+			}
+		})
+	}
+}
