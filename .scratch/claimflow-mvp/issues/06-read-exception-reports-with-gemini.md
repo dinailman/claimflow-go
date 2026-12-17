@@ -4,7 +4,7 @@
 
 **Blocked by:** 04, 05
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [ ] Configuration chooses the extractor and model, defaulting to Gemini 3.5 Flash-Lite when Gemini is selected
 - [ ] The service still runs without an API key when the fake extractor is selected, and refuses to start if Gemini is selected without one

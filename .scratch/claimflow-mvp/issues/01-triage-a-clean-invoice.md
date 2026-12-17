@@ -4,7 +4,7 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [ ] Submitting an invoice for a seeded booking returns 202 with a case ID, without waiting for triage
 - [ ] The case, its job and its first audit event are saved together or not at all

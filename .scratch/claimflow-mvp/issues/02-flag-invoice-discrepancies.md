@@ -4,7 +4,7 @@
 
 **Blocked by:** 01
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [ ] The same carrier and invoice number raises an exact duplicate flag and recommends dispute, ignoring case and surrounding spaces in the number
 - [ ] A different invoice number for an already invoiced booking raises a suspected duplicate flag and recommends manual review

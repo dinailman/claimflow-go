@@ -4,7 +4,7 @@
 
 **Blocked by:** 01
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [ ] Cases waiting when the service stops are triaged when it starts again
 - [ ] A job whose lease expired is picked up by another worker

@@ -4,7 +4,7 @@
 
 **Blocked by:** 02
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [ ] A case shows the dispute category, quoted clause, confidence and whether the quote was verified
 - [ ] Quote checking matches whole words, ignoring case and spacing; an empty quote is never verified

@@ -4,7 +4,7 @@
 
 **Blocked by:** 05, 07
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [ ] The landing page shows recent cases with their status and recommendation
 - [ ] A case page shows the invoice beside the booking, rule flags, exception report, extraction, recommendation, audit history and LLM usage

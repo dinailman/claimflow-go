@@ -4,7 +4,7 @@
 
 **Blocked by:** 01
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [ ] A reviewer can log in and out, and an operator can create a reviewer account
 - [ ] Deciding without logging in returns 401; reading cases needs no login

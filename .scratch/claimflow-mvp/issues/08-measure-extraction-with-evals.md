@@ -20,3 +20,7 @@
 - [ ] CI fails if any case does not reach a reviewer or any unverified quote leads to a dispute
 - [ ] Minimum category accuracy is set slightly below the first live score, and CI enforces it
 - [ ] The published results say that 25 synthetic cases is a small sample
+
+## Comments
+
+- Everything that needs no API key is built and merged. Still open: the live run, the recordings, the minimum category accuracy, and replay in CI.
