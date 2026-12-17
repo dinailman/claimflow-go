@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/dinailman/claimflow-go/internal/password"
+	"github.com/dinailman/claimflow-go/internal/ratelimit"
 	"github.com/dinailman/claimflow-go/internal/store"
 )
 
@@ -22,6 +23,11 @@ const (
 
 	minPasswordLength = 12
 	maxPasswordLength = 256
+
+	// Every attempt counts, not only failures, so that parallel attempts cannot slip
+	// through before the first one fails.
+	loginAttempts = 10
+	loginWindow   = 15 * time.Minute
 
 	// Hashing one password takes 19 MiB on purpose. Without a bound, a burst of logins
 	// could use up the memory of a small host.
@@ -47,20 +53,36 @@ func CreateReviewer(ctx context.Context, ownerURL, username, plain string) error
 	return store.CreateReviewer(ctx, ownerURL, username, password.Hash(plain))
 }
 
+// TooManyAttemptsError means the client must wait before trying to log in again.
+type TooManyAttemptsError struct{ RetryAfter time.Duration }
+
+func (e TooManyAttemptsError) Error() string { return "too many login attempts; try again later" }
+
 // Auth manages sessions.
 type Auth struct {
-	store   *store.Store
-	hashing chan struct{} // holds one token per hash in progress
+	store          *store.Store
+	clientIPHeader string
+	attempts       *ratelimit.Limiter
+	hashing        chan struct{} // holds one token per hash in progress
 }
 
-// New returns an Auth that keeps its sessions in st.
-func New(st *store.Store) *Auth {
-	return &Auth{store: st, hashing: make(chan struct{}, maxConcurrentHashes)}
+// New returns an Auth that keeps its sessions in st. For clientIPHeader see
+// ratelimit.ClientKey.
+func New(st *store.Store, clientIPHeader string) *Auth {
+	return &Auth{
+		store:          st,
+		clientIPHeader: clientIPHeader,
+		attempts:       ratelimit.New(loginAttempts, loginWindow),
+		hashing:        make(chan struct{}, maxConcurrentHashes),
+	}
 }
 
-// LogIn checks the password and sets the session cookie. It returns ErrBadCredentials if
-// the reviewer cannot be logged in.
+// LogIn checks the password and sets the session cookie. It returns ErrBadCredentials or
+// a TooManyAttemptsError if the login is refused.
 func (a *Auth) LogIn(w http.ResponseWriter, r *http.Request, username, plain string) (store.Reviewer, error) {
+	if ok, retryAfter := a.attempts.Allow(ratelimit.ClientKey(r, a.clientIPHeader)); !ok {
+		return store.Reviewer{}, TooManyAttemptsError{RetryAfter: retryAfter}
+	}
 	reviewer, err := a.check(r.Context(), username, plain)
 	if err != nil {
 		return store.Reviewer{}, err

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"strconv"
+	"strings"
 )
 
 // Server configures the running service. It deliberately has no owner connection:
@@ -17,6 +18,9 @@ type Server struct {
 	// TriageWorkers is how many cases are triaged at once. With 0 the service accepts
 	// cases and leaves them pending.
 	TriageWorkers int
+	// ClientIPHeader names the header in which a trusted proxy states the client's
+	// address. Empty means that clients connect directly.
+	ClientIPHeader string
 }
 
 // Migration configures the migrate and seed commands.
@@ -47,6 +51,10 @@ func LoadServer(getenv func(string) string) (Server, error) {
 	}
 	if cfg.DatabaseURL == "" {
 		errs = append(errs, errors.New("DATABASE_URL is required"))
+	}
+	cfg.ClientIPHeader = getenv("CLIENT_IP_HEADER")
+	if h := cfg.ClientIPHeader; strings.EqualFold(h, "X-Forwarded-For") || strings.EqualFold(h, "Forwarded") {
+		errs = append(errs, fmt.Errorf("CLIENT_IP_HEADER cannot be %s: clients can add their own entries to it", h))
 	}
 	if v := getenv("LOG_LEVEL"); v != "" {
 		if err := cfg.LogLevel.UnmarshalText([]byte(v)); err != nil {

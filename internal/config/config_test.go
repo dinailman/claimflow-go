@@ -19,11 +19,11 @@ func TestLoadServer(t *testing.T) {
 }
 
 func TestLoadServerReportsEveryProblem(t *testing.T) {
-	_, err := LoadServer(env(map[string]string{"PORT": "99999", "LOG_LEVEL": "loud", "TRIAGE_WORKERS": "-1"}))
+	_, err := LoadServer(env(map[string]string{"PORT": "99999", "LOG_LEVEL": "loud", "TRIAGE_WORKERS": "-1", "CLIENT_IP_HEADER": "x-forwarded-for"}))
 	if err == nil {
 		t.Fatal("expected an error")
 	}
-	for _, want := range []string{"DATABASE_URL", "PORT", "LOG_LEVEL", "TRIAGE_WORKERS"} {
+	for _, want := range []string{"DATABASE_URL", "PORT", "LOG_LEVEL", "TRIAGE_WORKERS", "CLIENT_IP_HEADER"} {
 		if !strings.Contains(err.Error(), want) {
 			t.Errorf("error does not mention %s: %v", want, err)
 		}

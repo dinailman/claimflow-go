@@ -3,7 +3,9 @@ package api
 import (
 	"encoding/json"
 	"errors"
+	"math"
 	"net/http"
+	"strconv"
 
 	"github.com/dinailman/claimflow-go/internal/auth"
 )
@@ -25,6 +27,11 @@ func (a *API) logIn(w http.ResponseWriter, r *http.Request) {
 	reviewer, err := a.Auth.LogIn(w, r, req.Username, req.Password)
 	if errors.Is(err, auth.ErrBadCredentials) {
 		a.writeJSON(w, http.StatusUnauthorized, errorBody{Error: err.Error()})
+		return
+	}
+	if tooMany, ok := errors.AsType[auth.TooManyAttemptsError](err); ok {
+		w.Header().Set("Retry-After", strconv.Itoa(int(math.Ceil(tooMany.RetryAfter.Seconds()))))
+		a.writeJSON(w, http.StatusTooManyRequests, errorBody{Error: err.Error()})
 		return
 	}
 	if err != nil {
