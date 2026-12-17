@@ -3,6 +3,8 @@ package api
 
 import (
 	"encoding/json"
+	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
@@ -11,12 +13,18 @@ import (
 	"github.com/dinailman/claimflow-go/internal/store"
 )
 
+// maxBodyBytes is far above any valid request, whose largest part is an exception report
+// of at most 10,000 characters, and far below what could strain the service.
+const maxBodyBytes = 128 << 10
+
 // API holds what the handlers need.
 type API struct {
 	Store *store.Store
 	Wake  func() // tells the workers that a job is waiting
 	Log   *slog.Logger
 	Auth  *auth.Auth
+	// MaxReportChars is the longest exception report a submission may carry.
+	MaxReportChars int
 }
 
 // Handler routes every endpoint. Handlers live in a file per feature.
@@ -27,12 +35,12 @@ func (a *API) Handler() http.Handler {
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = io.WriteString(w, `{"status":"ok"}`)
 	})
-	mux.HandleFunc("POST /api/cases", a.submitCase)
-	mux.HandleFunc("GET /api/cases", a.listCases)
-	mux.HandleFunc("GET /api/cases/{id}", a.readCase)
-	mux.HandleFunc("POST /api/login", a.logIn)
-	mux.HandleFunc("POST /api/logout", a.logOut)
-	mux.HandleFunc("POST /api/cases/{id}/decision", a.decideCase)
+	mux.HandleFunc("POST /v1/cases", a.submitCase)
+	mux.HandleFunc("GET /v1/cases", a.listCases)
+	mux.HandleFunc("GET /v1/cases/{id}", a.readCase)
+	mux.HandleFunc("POST /v1/login", a.logIn)
+	mux.HandleFunc("POST /v1/logout", a.logOut)
+	mux.HandleFunc("POST /v1/cases/{id}/decision", a.decideCase)
 
 	// Browsers attach the session cookie to requests that other sites make, so those are
 	// refused. Clients that are not browsers send no origin and are unaffected.
@@ -49,6 +57,27 @@ func (a *API) writeJSON(w http.ResponseWriter, status int, body any) {
 	if err := json.NewEncoder(w).Encode(body); err != nil {
 		a.Log.Warn("write response", "error", err)
 	}
+}
+
+// readBody decodes a JSON request body. If it returns false, it has already refused the
+// request, with a message that does not quote the decoder's own error.
+func (a *API) readBody(w http.ResponseWriter, r *http.Request, into any) bool {
+	body := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxBodyBytes))
+	// A misspelt optional field would otherwise be dropped without the client knowing.
+	body.DisallowUnknownFields()
+	err := body.Decode(into)
+	if err == nil {
+		// Anything after the object would be ignored, so it is refused instead.
+		if _, err = body.Token(); err == io.EOF {
+			return true
+		}
+	}
+	if _, tooLarge := errors.AsType[*http.MaxBytesError](err); tooLarge {
+		a.writeJSON(w, http.StatusRequestEntityTooLarge, errorBody{Error: fmt.Sprintf("the body must be at most %d bytes", maxBodyBytes)})
+		return false
+	}
+	a.writeJSON(w, http.StatusBadRequest, errorBody{Error: "the body must be one JSON object with only the documented fields"})
+	return false
 }
 
 // errorBody is the JSON of every refused request. Fields names the inputs at fault, so

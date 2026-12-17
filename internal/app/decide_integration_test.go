@@ -100,7 +100,7 @@ func wantRefusedField(t *testing.T, app *apptest.App, session http.Header, id, d
 	var refused struct {
 		Fields map[string]string `json:"fields"`
 	}
-	status := app.Call("POST", "/api/cases/"+id+"/decision", session,
+	status := app.Call("POST", "/v1/cases/"+id+"/decision", session,
 		map[string]string{"decision": decision, "reason": reason}, &refused)
 	if status != http.StatusUnprocessableEntity || refused.Fields[field] == "" {
 		t.Errorf("decision %q: want 422 naming %s, got %d %v", decision, field, status, refused.Fields)

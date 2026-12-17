@@ -37,7 +37,7 @@ func TestLoggingOutEndsTheSessionOnTheServer(t *testing.T) {
 		t.Fatalf("want the session to work, got %d", status)
 	}
 
-	if status := app.Call("POST", "/api/logout", session, nil, nil); status != http.StatusNoContent {
+	if status := app.Call("POST", "/v1/logout", session, nil, nil); status != http.StatusNoContent {
 		t.Fatalf("log out: want 204, got %d", status)
 	}
 
@@ -45,7 +45,7 @@ func TestLoggingOutEndsTheSessionOnTheServer(t *testing.T) {
 	if status := app.Decide(session, unknownCase, "approve", ""); status != http.StatusUnauthorized {
 		t.Errorf("want 401, got %d", status)
 	}
-	if status := app.Call("POST", "/api/logout", nil, nil, nil); status != http.StatusNoContent {
+	if status := app.Call("POST", "/v1/logout", nil, nil, nil); status != http.StatusNoContent {
 		t.Errorf("logging out twice: want 204, got %d", status)
 	}
 }
@@ -90,7 +90,7 @@ func TestLoginFailureDoesNotRevealWhetherTheAccountExists(t *testing.T) {
 		var body struct {
 			Error string `json:"error"`
 		}
-		status := app.Call("POST", "/api/login", nil, map[string]string{"username": username, "password": "wrong"}, &body)
+		status := app.Call("POST", "/v1/login", nil, map[string]string{"username": username, "password": "wrong"}, &body)
 		return status, body.Error
 	}
 	status, message := attempt("ana")

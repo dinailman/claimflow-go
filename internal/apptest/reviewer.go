@@ -29,7 +29,7 @@ func (a *App) TryLogIn(username, password string, header http.Header) *http.Resp
 	if err != nil {
 		a.t.Fatal(err)
 	}
-	req, err := http.NewRequest("POST", a.URL+"/api/login", bytes.NewReader(body))
+	req, err := http.NewRequest("POST", a.URL+"/v1/login", bytes.NewReader(body))
 	if err != nil {
 		a.t.Fatal(err)
 	}
@@ -59,6 +59,6 @@ func (a *App) LogIn(username string) http.Header {
 // Decide records a decision and returns the HTTP status.
 func (a *App) Decide(session http.Header, caseID, decision, reason string) int {
 	a.t.Helper()
-	return a.Call("POST", "/api/cases/"+caseID+"/decision", session,
+	return a.Call("POST", "/v1/cases/"+caseID+"/decision", session,
 		map[string]string{"decision": decision, "reason": reason}, nil)
 }

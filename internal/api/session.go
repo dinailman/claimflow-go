@@ -1,7 +1,6 @@
 package api
 
 import (
-	"encoding/json"
 	"errors"
 	"math"
 	"net/http"
@@ -21,7 +20,7 @@ type loginResponse struct {
 
 func (a *API) logIn(w http.ResponseWriter, r *http.Request) {
 	var req loginRequest
-	if !a.readSmallBody(w, r, &req) {
+	if !a.readBody(w, r, &req) {
 		return
 	}
 	reviewer, err := a.Auth.LogIn(w, r, req.Username, req.Password)
@@ -47,16 +46,4 @@ func (a *API) logOut(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
-}
-
-// readSmallBody decodes the JSON of a login or a decision. If it returns false, it has
-// already answered the request.
-func (a *API) readSmallBody(w http.ResponseWriter, r *http.Request, into any) bool {
-	body := json.NewDecoder(http.MaxBytesReader(w, r.Body, 16<<10))
-	body.DisallowUnknownFields()
-	if err := body.Decode(into); err != nil {
-		a.writeJSON(w, http.StatusBadRequest, errorBody{Error: "the body must be a small JSON object with only the documented fields"})
-		return false
-	}
-	return true
 }

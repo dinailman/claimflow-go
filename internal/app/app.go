@@ -52,7 +52,11 @@ func Serve(ctx context.Context, cfg config.Server, log *slog.Logger, ln net.List
 	}()
 
 	srv := &http.Server{
-		Handler:           (&api.API{Store: st, Wake: workers.Wake, Log: log, Auth: auth.New(st, cfg.ClientIPHeader)}).Handler(),
+		Handler: (&api.API{
+			Store: st, Wake: workers.Wake, Log: log,
+			MaxReportChars: cfg.ReportMaxChars,
+			Auth:           auth.New(st, cfg.ClientIPHeader),
+		}).Handler(),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       15 * time.Second,
 		WriteTimeout:      30 * time.Second,

@@ -21,7 +21,7 @@ func TestCrossSiteRequestsAreRefused(t *testing.T) {
 		"older browser":   {"Origin": {"https://evil.example"}},
 	} {
 		browser.Set("Cookie", session.Get("Cookie"))
-		for _, path := range []string{"/api/cases/" + id + "/decision", "/api/logout", "/api/login", "/api/cases"} {
+		for _, path := range []string{"/v1/cases/" + id + "/decision", "/v1/logout", "/v1/login", "/v1/cases"} {
 			var refused struct {
 				Error string `json:"error"`
 			}
@@ -34,7 +34,7 @@ func TestCrossSiteRequestsAreRefused(t *testing.T) {
 	sameSite := session.Clone()
 	sameSite.Set("Sec-Fetch-Site", "same-origin")
 	sameSite.Set("Origin", app.URL)
-	if status := app.Call("POST", "/api/cases/"+id+"/decision", sameSite, decision, nil); status != http.StatusOK {
+	if status := app.Call("POST", "/v1/cases/"+id+"/decision", sameSite, decision, nil); status != http.StatusOK {
 		t.Errorf("want our own pages to work, got %d", status)
 	}
 }

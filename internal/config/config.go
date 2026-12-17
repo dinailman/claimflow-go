@@ -21,6 +21,8 @@ type Server struct {
 	// ClientIPHeader names the header in which a trusted proxy states the client's
 	// address. Empty means that clients connect directly.
 	ClientIPHeader string
+	// ReportMaxChars is the longest exception report a submission may carry.
+	ReportMaxChars int
 	// OverchargeToleranceBPS is how far above the agreed rate an invoice may go before
 	// it is flagged, in basis points: 200 is 2%.
 	OverchargeToleranceBPS int
@@ -52,6 +54,8 @@ func LoadServer(getenv func(string) string) (Server, error) {
 		Port:                   number("PORT", 8090, 1, 65535),
 		TriageWorkers:          number("TRIAGE_WORKERS", 4, 0, 32),
 		OverchargeToleranceBPS: number("OVERCHARGE_TOLERANCE_BPS", 200, 0, 10_000),
+		// The upper bound keeps the report inside the request body limit.
+		ReportMaxChars: number("REPORT_MAX_CHARS", 2000, 1, 10000),
 	}
 	if cfg.DatabaseURL == "" {
 		errs = append(errs, errors.New("DATABASE_URL is required"))

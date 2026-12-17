@@ -28,7 +28,7 @@ func (a *API) decideCase(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var req decideRequest
-	if !a.readSmallBody(w, r, &req) {
+	if !a.readBody(w, r, &req) {
 		return
 	}
 	status, err := a.Store.Decide(r.Context(), r.PathValue("id"), reviewer, req.Decision, req.Reason)
