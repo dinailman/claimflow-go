@@ -43,9 +43,7 @@ func insertCase(t *testing.T, db *pgxpool.Pool) (id string) {
 func TestMigrateAndSeedAreRepeatable(t *testing.T) {
 	ctx := context.Background()
 	db := testdb.New(t)
-	if err := store.Migrate(ctx, db.OwnerURL, db.AppURL); err != nil {
-		t.Fatal(err)
-	}
+	db.Migrate(t)
 	if err := store.Seed(ctx, db.OwnerURL); err != nil {
 		t.Fatal(err)
 	}
