@@ -77,7 +77,7 @@ func (a *API) submitCase(w http.ResponseWriter, r *http.Request) {
 	if created {
 		a.Wake()
 	}
-	w.Header().Set("Location", "/api/cases/"+id)
+	w.Header().Set("Location", "/v1/cases/"+id)
 	a.writeJSON(w, http.StatusAccepted, submitResponse{ID: id})
 }
 

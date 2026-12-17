@@ -114,7 +114,7 @@ func TestUnreadableBodyIsRefused(t *testing.T) {
 func TestUnknownCaseIsNotFound(t *testing.T) {
 	app := apptest.Start(t, nil)
 	for _, id := range []string{"00000000-0000-0000-0000-000000000000", "not-a-case-id"} {
-		if status := app.Call("GET", "/api/cases/"+id, nil, nil, nil); status != http.StatusNotFound {
+		if status := app.Call("GET", "/v1/cases/"+id, nil, nil, nil); status != http.StatusNotFound {
 			t.Errorf("%s: want 404, got %d", id, status)
 		}
 	}

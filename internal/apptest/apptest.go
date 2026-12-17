@@ -76,7 +76,7 @@ func StartOn(t *testing.T, db testdb.DB, env Env) *App {
 	return a
 }
 
-// Submission is the JSON body of POST /api/cases.
+// Submission is the JSON body of POST /v1/cases.
 type Submission struct {
 	BookingReference string `json:"booking_reference"`
 	InvoiceNumber    string `json:"invoice_number"`
@@ -177,7 +177,7 @@ func (a *App) Post(key string, body, out any) int {
 	if key != "" {
 		header.Set("Idempotency-Key", key)
 	}
-	return a.Call("POST", "/api/cases", header, body, out)
+	return a.Call("POST", "/v1/cases", header, body, out)
 }
 
 // Submit posts an invoice under a new idempotency key and returns the case ID.
@@ -187,7 +187,7 @@ func (a *App) Submit(s Submission) string {
 		ID string `json:"id"`
 	}
 	header := http.Header{"Idempotency-Key": {rand.Text()}}
-	if status := a.Call("POST", "/api/cases", header, s, &accepted); status != http.StatusAccepted || accepted.ID == "" {
+	if status := a.Call("POST", "/v1/cases", header, s, &accepted); status != http.StatusAccepted || accepted.ID == "" {
 		a.t.Errorf("submit: want 202 and a case ID, got %d and %q", status, accepted.ID)
 	}
 	return accepted.ID
@@ -197,7 +197,7 @@ func (a *App) Submit(s Submission) string {
 func (a *App) Case(id string) Case {
 	a.t.Helper()
 	var c Case
-	if status := a.Call("GET", "/api/cases/"+id, nil, nil, &c); status != http.StatusOK {
+	if status := a.Call("GET", "/v1/cases/"+id, nil, nil, &c); status != http.StatusOK {
 		a.t.Fatalf("read case %s: status %d", id, status)
 	}
 	return c
@@ -209,7 +209,7 @@ func (a *App) Cases() []Case {
 	var list struct {
 		Cases []Case `json:"cases"`
 	}
-	if status := a.Call("GET", "/api/cases", nil, nil, &list); status != http.StatusOK {
+	if status := a.Call("GET", "/v1/cases", nil, nil, &list); status != http.StatusOK {
 		a.t.Fatalf("list cases: status %d", status)
 	}
 	return list.Cases

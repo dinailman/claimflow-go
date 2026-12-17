@@ -27,9 +27,9 @@ func (a *API) Handler() http.Handler {
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = io.WriteString(w, `{"status":"ok"}`)
 	})
-	mux.HandleFunc("POST /api/cases", a.submitCase)
-	mux.HandleFunc("GET /api/cases", a.listCases)
-	mux.HandleFunc("GET /api/cases/{id}", a.readCase)
+	mux.HandleFunc("POST /v1/cases", a.submitCase)
+	mux.HandleFunc("GET /v1/cases", a.listCases)
+	mux.HandleFunc("GET /v1/cases/{id}", a.readCase)
 	return mux
 }
 
