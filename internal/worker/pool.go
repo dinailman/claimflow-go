@@ -22,6 +22,7 @@ type Config struct {
 	Lease       time.Duration // how long a worker may hold a job
 	MaxAttempts int           // how often a case is tried before it goes to manual review
 	RetryDelay  time.Duration // the first delay after a failure; later ones double
+	Shutdown    time.Duration // how long Run may take to return once it is told to stop
 }
 
 // workTime is the part of a limit spent on triage. The rest is kept for recording how the
@@ -52,7 +53,8 @@ func (p *Pool) Wake() {
 	}
 }
 
-// Run triages cases until ctx is cancelled and returns once current jobs have finished.
+// Run triages cases until ctx is cancelled. It then claims nothing more and returns once
+// current jobs have finished, or have been released because the shutdown limit is near.
 //
 // One loop claims jobs for all workers. It looks when the service starts, when a case is
 // submitted, when a worker finishes, and when the next retry or lease expiry is due.
@@ -61,6 +63,13 @@ func (p *Pool) Run(ctx context.Context) {
 	if p.cfg.Workers == 0 {
 		return
 	}
+	// Jobs outlive ctx, so shutdown can let them finish. Ending work before recording
+	// leaves time to release a job instead of holding it until its lease expires.
+	recordCtx, stopRecording := context.WithCancel(context.WithoutCancel(ctx))
+	defer stopRecording()
+	workCtx, stopWork := context.WithCancel(recordCtx)
+	defer stopWork()
+
 	finished := make(chan struct{})
 	running := 0
 	for ctx.Err() == nil {
@@ -72,7 +81,7 @@ func (p *Pool) Run(ctx context.Context) {
 			if ok {
 				running++
 				go func() {
-					p.run(ctx, job, claimedAt)
+					p.run(recordCtx, workCtx, job, claimedAt)
 					finished <- struct{}{}
 				}()
 				continue
@@ -87,6 +96,9 @@ func (p *Pool) Run(ctx context.Context) {
 			running--
 		}
 	}
+
+	defer time.AfterFunc(workTime(p.cfg.Shutdown), stopWork).Stop()
+	defer time.AfterFunc(p.cfg.Shutdown, stopRecording).Stop()
 	for ; running > 0; running-- {
 		<-finished
 	}
@@ -124,12 +136,14 @@ func (p *Pool) look(ctx context.Context) (job store.Job, ok bool, next <-chan ti
 
 // run triages one claimed job and records how it ended. If even that fails, the lease
 // expires and the job is claimed again.
-func (p *Pool) run(ctx context.Context, job store.Job, claimedAt time.Time) {
-	ctx, cancel := context.WithDeadline(context.WithoutCancel(ctx), claimedAt.Add(p.cfg.Lease))
+func (p *Pool) run(recordCtx, workCtx context.Context, job store.Job, claimedAt time.Time) {
+	recordCtx, cancel := context.WithDeadline(recordCtx, claimedAt.Add(p.cfg.Lease))
 	defer cancel()
+	workCtx, cancelWork := context.WithDeadline(workCtx, claimedAt.Add(workTime(p.cfg.Lease)))
+	defer cancelWork()
 	log := p.log.With("case_id", job.CaseID, "attempt", job.Attempt)
 
-	err := p.attempt(ctx, job, claimedAt.Add(workTime(p.cfg.Lease)))
+	err := p.attempt(workCtx, job)
 	switch {
 	case err == nil:
 		log.Info("case triaged")
@@ -137,27 +151,28 @@ func (p *Pool) run(ctx context.Context, job store.Job, claimedAt time.Time) {
 	case errors.Is(err, store.ErrLeaseLost):
 		log.Warn("another worker took the job over, so this result was dropped")
 		return
+	case errors.Is(workCtx.Err(), context.Canceled): // by shutdown; running out of time is DeadlineExceeded
+		log.Info("shutting down, releasing the case for the next start")
+		err = p.store.ReleaseJob(recordCtx, job)
 	case job.Attempt >= p.cfg.MaxAttempts || backoff.IsPermanent(err):
 		log.Error("triage failed, sending the case to manual review", "error", err)
-		err = p.store.SaveTriage(ctx, job, p.gaveUp(job))
+		err = p.store.SaveTriage(recordCtx, job, p.gaveUp(job))
 	default:
 		delay := backoff.Delay(p.cfg.RetryDelay, job.Attempt)
 		log.Warn("triage failed, will retry", "delay", delay, "error", err)
-		err = p.store.RetryJob(ctx, job, delay)
+		err = p.store.RetryJob(recordCtx, job, delay)
 	}
 	if err != nil {
-		log.Error("record failed triage", "error", err)
+		log.Error("record unfinished triage", "error", err)
 	}
 }
 
 // attempt triages the case unless every attempt was already used. That happens when the
 // process died during the last one and could not report it.
-func (p *Pool) attempt(ctx context.Context, job store.Job, deadline time.Time) error {
+func (p *Pool) attempt(ctx context.Context, job store.Job) error {
 	if job.Attempt > p.cfg.MaxAttempts {
 		return errors.New("the last attempt never reported a result")
 	}
-	ctx, cancel := context.WithDeadline(ctx, deadline)
-	defer cancel()
 	return p.triageCase(ctx, job)
 }
 

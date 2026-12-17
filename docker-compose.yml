@@ -42,6 +42,7 @@ services:
       DATABASE_URL: *app_url
       PORT: "8090"
     ports: ["127.0.0.1:8090:8090"]
+    stop_grace_period: 30s # longer than SHUTDOWN_TIMEOUT
     depends_on:
       seed: { condition: service_completed_successfully }
 

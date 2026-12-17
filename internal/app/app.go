@@ -19,10 +19,8 @@ import (
 	"github.com/dinailman/claimflow-go/internal/worker"
 )
 
-const shutdownTimeout = 20 * time.Second
-
-// Serve runs the API and the triage workers until ctx is cancelled, then lets requests
-// and triage already in progress finish. It closes ln.
+// Serve runs the API and the triage workers until ctx is cancelled, then gives requests
+// and triage already in progress cfg.ShutdownTimeout to finish. It closes ln.
 func Serve(ctx context.Context, cfg config.Server, log *slog.Logger, ln net.Listener) error {
 	defer ln.Close()
 	db, err := pgxpool.New(ctx, cfg.DatabaseURL)
@@ -37,7 +35,7 @@ func Serve(ctx context.Context, cfg config.Server, log *slog.Logger, ln net.List
 	st := store.New(db)
 	workers := worker.NewPool(st, log, worker.Config{
 		Workers: cfg.TriageWorkers, Lease: cfg.TriageLease,
-		MaxAttempts: cfg.TriageMaxAttempts, RetryDelay: cfg.TriageRetryDelay,
+		MaxAttempts: cfg.TriageMaxAttempts, RetryDelay: cfg.TriageRetryDelay, Shutdown: cfg.ShutdownTimeout,
 	})
 	workersDone := make(chan struct{})
 	workersCtx, stopWorkers := context.WithCancel(ctx)
@@ -68,9 +66,10 @@ func Serve(ctx context.Context, cfg config.Server, log *slog.Logger, ln net.List
 	case <-ctx.Done():
 	}
 	log.Info("shutting down")
-	shutdownCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), shutdownTimeout)
+	shutdownCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), cfg.ShutdownTimeout)
 	defer cancel()
 	if err := srv.Shutdown(shutdownCtx); err != nil {
+		_ = srv.Close() // cancels the requests still running, which db.Close would wait for
 		return fmt.Errorf("shutdown: %w", err)
 	}
 	if err := <-failed; !errors.Is(err, http.ErrServerClosed) {

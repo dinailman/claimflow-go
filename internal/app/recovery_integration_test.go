@@ -6,7 +6,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -160,5 +162,134 @@ func wantGivenUp(t *testing.T, c apptest.Case, reason string) {
 	}
 	if d := c.AuditHistory[2].Detail; d["recommendation"] != "manual_review" || d["reason"] != c.RecommendationReason {
 		t.Errorf("want the reason in the history, got %v", d)
+	}
+}
+
+// holdApprovals makes saving an approval hang until release is called.
+func holdApprovals(t *testing.T, db testdb.DB) (release func()) {
+	t.Helper()
+	ctx := context.Background()
+	_, err := db.Owner.Exec(ctx, `
+		CREATE FUNCTION hold_approval() RETURNS trigger LANGUAGE plpgsql AS $$
+		BEGIN
+			PERFORM pg_advisory_xact_lock_shared(1);
+			RETURN NEW;
+		END $$;
+		CREATE TRIGGER hold_approval BEFORE UPDATE ON cases
+			FOR EACH ROW WHEN (NEW.recommendation = 'approve') EXECUTE FUNCTION hold_approval()`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tx, err := db.Owner.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(1)`); err != nil {
+		t.Fatal(err)
+	}
+	release = sync.OnceFunc(func() {
+		if err := tx.Rollback(ctx); err != nil {
+			t.Error(err)
+		}
+	})
+	t.Cleanup(release)
+	return release
+}
+
+func waitForStatus(t *testing.T, app *apptest.App, id, status string) {
+	t.Helper()
+	for deadline := time.Now().Add(10 * time.Second); app.Case(id).Status != status; time.Sleep(10 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatalf("case %s never became %s", id, status)
+		}
+	}
+}
+
+func TestTriageThatHangsIsCutOffWithinItsLease(t *testing.T) {
+	app := apptest.Start(t, apptest.Env{"TRIAGE_LEASE": "2s", "TRIAGE_MAX_ATTEMPTS": "1"})
+	holdApprovals(t, app.DB)
+
+	c := app.WaitForTriage(app.Submit(apptest.CleanInvoice()))
+
+	wantGivenUp(t, c, "attempt 1 of 1")
+	if took := triageTime(t, c); took > 2*time.Second {
+		t.Errorf("want the outcome recorded before the lease ended, took %v", took)
+	}
+}
+
+func TestShutdownFinishesCurrentTriageButClaimsNoMore(t *testing.T) {
+	app := apptest.Start(t, apptest.Env{"TRIAGE_WORKERS": "1"})
+	release := holdApprovals(t, app.DB)
+	current := app.Submit(apptest.CleanInvoice())
+	waiting := app.Submit(apptest.CleanInvoice())
+	waitForStatus(t, app, current, "triaging")
+
+	stopped := make(chan struct{})
+	go func() { app.Stop(); close(stopped) }()
+	// The service has seen the shutdown once it refuses connections.
+	for {
+		conn, err := net.Dial("tcp", strings.TrimPrefix(app.URL, "http://"))
+		if err != nil {
+			break
+		}
+		conn.Close()
+		time.Sleep(10 * time.Millisecond)
+	}
+	release()
+	<-stopped
+
+	reader := apptest.StartOn(t, app.DB, apptest.Env{"TRIAGE_WORKERS": "0"})
+	if c := reader.Case(current); c.Status != "awaiting_decision" {
+		t.Errorf("want the current case finished, got %+v", c)
+	}
+	if c := reader.Case(waiting); c.Status != "pending_triage" {
+		t.Errorf("want the waiting case left alone, got %+v", c)
+	}
+}
+
+func TestShutdownReleasesTriageThatDoesNotFinishInTime(t *testing.T) {
+	// One attempt only: being interrupted by a deploy must not use it up.
+	env := apptest.Env{"SHUTDOWN_TIMEOUT": "2s", "TRIAGE_MAX_ATTEMPTS": "1"}
+	app := apptest.Start(t, env)
+	release := holdApprovals(t, app.DB)
+	id := app.Submit(apptest.CleanInvoice())
+	waitForStatus(t, app, id, "triaging")
+
+	started := time.Now()
+	app.Stop()
+	if took := time.Since(started); took > 3*time.Second {
+		t.Errorf("want shutdown within its 2s limit, took %v", took)
+	}
+	release()
+
+	// The lease lasts a minute, so finishing sooner shows that it was released.
+	c := apptest.StartOn(t, app.DB, env).WaitForTriage(id)
+	triageTime(t, c)
+	if c.Recommendation != "approve" {
+		t.Errorf("want approve, got %+v", c)
+	}
+}
+
+func TestIdleWorkersSendNoQueries(t *testing.T) {
+	const lease = time.Second
+	app := apptest.Start(t, apptest.Env{"TRIAGE_LEASE": lease.String(), "TRIAGE_RETRY_DELAY": "100ms"})
+	failApprovals(t, app.DB, 1)
+	app.WaitForTriage(app.Submit(apptest.CleanInvoice()))
+	time.Sleep(500 * time.Millisecond) // let the workers see that nothing is left
+
+	// Only the service connects as this role here; the test looks on as the owner.
+	lastQuery := func() (at time.Time) {
+		err := app.DB.Owner.QueryRow(context.Background(), `
+			SELECT max(query_start) FROM pg_stat_activity
+			WHERE datname = current_database() AND usename = 'claimflow_app'`).Scan(&at)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return at
+	}
+	before := lastQuery()
+	time.Sleep(3 * lease)
+	if after := lastQuery(); !after.Equal(before) {
+		t.Errorf("want no queries while idle, got one %v after the previous one", after.Sub(before))
 	}
 }

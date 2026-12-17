@@ -93,6 +93,15 @@ func (s *Store) RetryJob(ctx context.Context, job Job, delay time.Duration) erro
 	return leaseHeld(tag, err, "retry job")
 }
 
+// ReleaseJob undoes a claim that the service had no time to finish, so it does not count as
+// an attempt. It returns ErrLeaseLost if the job is no longer the caller's.
+func (s *Store) ReleaseJob(ctx context.Context, job Job) error {
+	tag, err := s.db.Exec(ctx, `
+		UPDATE jobs SET state = 'ready', attempts = attempts - 1, lease_token = NULL, lease_expires_at = NULL
+		WHERE id = $1 AND lease_token = $2`, job.ID, job.LeaseToken)
+	return leaseHeld(tag, err, "release job")
+}
+
 // finishJob marks a job done inside the transaction that saves its result, so a worker
 // that lost its lease saves nothing.
 func finishJob(ctx context.Context, tx pgx.Tx, job Job) error {

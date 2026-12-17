@@ -24,6 +24,8 @@ type Server struct {
 	TriageMaxAttempts int
 	// TriageRetryDelay is the first delay after a failure. Later ones double.
 	TriageRetryDelay time.Duration
+	// ShutdownTimeout must be shorter than the host waits before it kills the process.
+	ShutdownTimeout time.Duration
 }
 
 // Migration configures the migrate and seed commands.
@@ -65,6 +67,7 @@ func LoadServer(getenv func(string) string) (Server, error) {
 		TriageLease:       duration("TRIAGE_LEASE", time.Minute, time.Second, time.Hour),
 		TriageMaxAttempts: number("TRIAGE_MAX_ATTEMPTS", 5, 1, 20),
 		TriageRetryDelay:  duration("TRIAGE_RETRY_DELAY", 5*time.Second, time.Millisecond, 5*time.Minute),
+		ShutdownTimeout:   duration("SHUTDOWN_TIMEOUT", 20*time.Second, time.Second, 5*time.Minute),
 	}
 	if cfg.DatabaseURL == "" {
 		errs = append(errs, errors.New("DATABASE_URL is required"))
