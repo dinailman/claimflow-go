@@ -18,6 +18,17 @@ jobs:
       - run: make check
       - run: go build ./...
       - run: make test
+      # Either path is left by a live run. Once one exists, missing recordings are a failure.
+      - name: Replay the recorded evals
+        shell: bash # with pipefail, so that tee does not hide a failure
+        run: |
+          if [ -e evals/recordings ] || [ -e evals/results.md ]; then
+            make evals-replay | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            message='Evals skipped: the real model has not been asked yet, so nothing is known about its accuracy.'
+            echo "::warning title=Evals skipped::$message"
+            echo "$message" >> "$GITHUB_STEP_SUMMARY"
+          fi
 
   integration:
     runs-on: ubuntu-latest

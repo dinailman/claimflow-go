@@ -2,7 +2,7 @@
 
 A Go service that helps a shipper decide whether to pay or dispute carrier invoices. It uses an LLM without trusting it: fixed rules check the numbers, the LLM only reads free text, and a person makes every decision.
 
-**Status: in progress.** An invoice can be submitted and triaged in the background, with duplicates, overcharges and delivery problems flagged. Exception reports are read by Gemini, or by default by a fake extractor that only matches keywords, needs no API key and says nothing about the quality of an LLM. A reviewer can log in and make the final decision. The Gemini client is tested against a local stub only; its first real call is still to come.
+**Status: in progress.** An invoice can be submitted and triaged in the background, with duplicates, overcharges and delivery problems flagged. Exception reports are read by Gemini, or by default by a fake extractor that only matches keywords, needs no API key and says nothing about the quality of an LLM. A reviewer can log in and make the final decision. The Gemini client is tested against a local stub only; its first real call is still to come, and so are the [eval](#evals) results.
 
 - [Glossary](GLOSSARY.md)
 - [Architecture decisions](docs/adr)
@@ -51,5 +51,23 @@ curl -b cookies.txt -X POST localhost:8090/v1/logout
 ```
 
 A reason is required unless the decision follows an approve or dispute recommendation.
+
+## Evals
+
+How well does the model read reports? **This has not been measured yet**: it needs a live run with a key. What exists is the test itself: [25 labelled reports](evals/scored.json), five per dispute category, written like notes from drivers, dock staff and claims clerks. They include hidden instructions, vague and irrelevant text, and one report in Spanish. Each has the invoice and booking facts that lead to its expected recommendation, and a reason for its labels.
+
+```bash
+read -rs GEMINI_API_KEY && export GEMINI_API_KEY
+make evals-live      # asks the real model; about 3 minutes
+make evals-replay    # scores the saved responses; no key, no cost
+```
+
+The live run prints its worst-case cost before it starts and slows down at rate limits. After an interruption, run it again: it asks only about cases without a current recording. Every response is saved in `evals/recordings`, good or bad, and the scores with every miss go to `evals/results.md`. To keep the score honest, do not delete a recording because its answer was wrong.
+
+A replay sends the saved responses through the code that the service uses. It fails if one is missing or was made with another model, prompt, schema or report. It also fails if a case does not reach a reviewer, or an unverified quote leads to a dispute. CI replays them once they exist and says so when it has nothing to replay.
+
+A quote counts as right if it is in the report and contains one of the phrases that show the problem, in at most 35 words. So it is judged by meaning, not against one exact string.
+
+To tune the prompt, use the [10 practice cases](evals/practice.json) with `go run ./cmd/evals live -practice`, never the scored ones. Synthetic cases in this number are a small sample: they show what the model gets wrong, not how often it would in real use.
 
 All carriers, bookings and invoices are synthetic.
