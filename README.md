@@ -2,7 +2,7 @@
 
 A Go service that helps a shipper decide whether to pay or dispute carrier invoices. It uses an LLM without trusting it: fixed rules check the numbers, the LLM only reads free text, and a person makes every decision.
 
-**Status: in progress.** An invoice can be submitted and triaged in the background. The rule checks, the LLM and reviewer decisions do not exist yet.
+**Status: in progress.** An invoice can be submitted and triaged in the background, with duplicates, overcharges and delivery problems flagged. The LLM and reviewer decisions do not exist yet.
 
 - [Glossary](GLOSSARY.md)
 - [Architecture decisions](docs/adr)

@@ -106,10 +106,18 @@ type Case struct {
 		PromisedDeliveryOn string `json:"promised_delivery_on"`
 		DeliveredOn        string `json:"delivered_on"`
 	} `json:"booking"`
+	RateDifferenceCents  int64        `json:"rate_difference_cents"`
+	RuleFlags            []RuleFlag   `json:"rule_flags"`
 	Recommendation       string       `json:"recommendation"`
 	RecommendationReason string       `json:"recommendation_reason"`
 	SubmittedAt          time.Time    `json:"submitted_at"`
 	AuditHistory         []AuditEvent `json:"audit_history"`
+}
+
+// RuleFlag is a discrepancy with the evidence for it.
+type RuleFlag struct {
+	Kind   string         `json:"kind"`
+	Detail map[string]any `json:"detail"`
 }
 
 // AuditEvent is one entry of a case's audit history.
