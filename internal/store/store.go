@@ -9,6 +9,7 @@ import (
 var (
 	ErrUnknownBooking = errors.New("unknown booking")
 	ErrUnknownCase    = errors.New("unknown case")
+	ErrKeyReused      = errors.New("idempotency key already used for different content")
 )
 
 // Store runs queries as the restricted role.

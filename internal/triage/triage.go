@@ -2,30 +2,38 @@
 // callers load the evidence first and save the result afterwards.
 package triage
 
-// Recommendation is the system's suggestion. A reviewer makes the decision.
-type Recommendation string
-
-const (
-	Approve      Recommendation = "approve"
-	ManualReview Recommendation = "manual_review"
-)
+import "time"
 
 // Input is the evidence known about one case.
 type Input struct {
-	ExceptionReport string // empty when there is none
+	InvoiceCents       int64
+	AgreedRateCents    int64
+	PromisedDeliveryOn time.Time
+	DeliveredOn        *time.Time // nil when no delivery is recorded
+	ExceptionReport    string     // empty when there is none
+
+	// The first earlier case from this carrier with the same invoice number, and the
+	// first earlier case for the same booking. Empty when there is none.
+	SameNumber  EarlierCase
+	SameBooking EarlierCase
+}
+
+// EarlierCase is a case submitted before the one being triaged.
+type EarlierCase struct {
+	ID            string
+	InvoiceNumber string
 }
 
 // Result is what triage concluded.
 type Result struct {
+	Flags          []Flag
 	Recommendation Recommendation
 	Reason         string
 }
 
-// Assess applies the policy; the first match wins. Approve must stay last, so that it
-// is reached only when nothing above it objected.
-func Assess(in Input) Result {
-	if in.ExceptionReport != "" {
-		return Result{ManualReview, "The exception report has not been read automatically."}
-	}
-	return Result{Approve, "No rule flags and no exception report."}
+// Assess checks the rules and recommends what to do about the flags they raise.
+func (r Rules) Assess(in Input) Result {
+	flags := r.check(in)
+	recommendation, reason := Recommend(in, flags)
+	return Result{Flags: flags, Recommendation: recommendation, Reason: reason}
 }

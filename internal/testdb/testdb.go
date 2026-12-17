@@ -21,6 +21,8 @@ import (
 type DB struct {
 	App, Owner       *pgxpool.Pool
 	AppURL, OwnerURL string
+
+	admin *pgx.Conn
 }
 
 // New fails rather than skips without a database: a skipped guarantee looks like a passing one.
@@ -46,8 +48,8 @@ func New(t *testing.T) DB {
 		_ = admin.Close(ctx)
 	})
 
-	db := DB{OwnerURL: withDatabase(t, ownerURL, name), AppURL: withDatabase(t, appURL, name)}
-	migrate(t, admin, db)
+	db := DB{admin: admin, OwnerURL: withDatabase(t, ownerURL, name), AppURL: withDatabase(t, appURL, name)}
+	db.Migrate(t)
 	if err := store.Seed(ctx, db.OwnerURL); err != nil {
 		t.Fatal(err)
 	}
@@ -55,21 +57,21 @@ func New(t *testing.T) DB {
 	return db
 }
 
-// migrate runs one test migration at a time across every test process on this server.
+// Migrate runs one test migration at a time across every test process on this server.
 // Migrate alters the cluster-wide app role, but the lock it takes only covers its own
 // database, so the shared lock has to be taken where all tests meet: the admin database.
 // Using Migrate's own key also keeps tests apart from a real migration of that database.
-func migrate(t *testing.T, admin *pgx.Conn, db DB) {
+func (db DB) Migrate(t *testing.T) {
 	t.Helper()
 	ctx := context.Background()
-	if _, err := admin.Exec(ctx, `SELECT pg_advisory_lock(hashtext($1))`, store.AppRole); err != nil {
+	if _, err := db.admin.Exec(ctx, `SELECT pg_advisory_lock(hashtext($1))`, store.AppRole); err != nil {
 		t.Fatal(err)
 	}
 	// On failure the lock is released when cleanup closes the admin connection.
 	if err := store.Migrate(ctx, db.OwnerURL, db.AppURL); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := admin.Exec(ctx, `SELECT pg_advisory_unlock(hashtext($1))`, store.AppRole); err != nil {
+	if _, err := db.admin.Exec(ctx, `SELECT pg_advisory_unlock(hashtext($1))`, store.AppRole); err != nil {
 		t.Fatal(err)
 	}
 }

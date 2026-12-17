@@ -34,14 +34,15 @@ type Pool struct {
 	store *store.Store
 	log   *slog.Logger
 	cfg   Config
+	rules triage.Rules
 	wake  chan struct{}
 	// failedLooks counts database errors in a row while looking for jobs.
 	failedLooks int
 }
 
 // NewPool returns a pool that does nothing until Run.
-func NewPool(st *store.Store, log *slog.Logger, cfg Config) *Pool {
-	return &Pool{store: st, log: log, cfg: cfg, wake: make(chan struct{}, 1)}
+func NewPool(st *store.Store, log *slog.Logger, cfg Config, rules triage.Rules) *Pool {
+	return &Pool{store: st, log: log, cfg: cfg, rules: rules, wake: make(chan struct{}, 1)}
 }
 
 // Wake tells the pool that a job is waiting. Call it after the job has committed. It never

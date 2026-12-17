@@ -16,6 +16,7 @@ import (
 	"github.com/dinailman/claimflow-go/internal/api"
 	"github.com/dinailman/claimflow-go/internal/config"
 	"github.com/dinailman/claimflow-go/internal/store"
+	"github.com/dinailman/claimflow-go/internal/triage"
 	"github.com/dinailman/claimflow-go/internal/worker"
 )
 
@@ -33,10 +34,11 @@ func Serve(ctx context.Context, cfg config.Server, log *slog.Logger, ln net.List
 	}
 
 	st := store.New(db)
+	rules := triage.Rules{OverchargeToleranceBPS: int64(cfg.OverchargeToleranceBPS)}
 	workers := worker.NewPool(st, log, worker.Config{
 		Workers: cfg.TriageWorkers, Lease: cfg.TriageLease,
 		MaxAttempts: cfg.TriageMaxAttempts, RetryDelay: cfg.TriageRetryDelay, Shutdown: cfg.ShutdownTimeout,
-	})
+	}, rules)
 	workersDone := make(chan struct{})
 	workersCtx, stopWorkers := context.WithCancel(ctx)
 	go func() {
@@ -50,7 +52,7 @@ func Serve(ctx context.Context, cfg config.Server, log *slog.Logger, ln net.List
 	}()
 
 	srv := &http.Server{
-		Handler:           (&api.API{Store: st, Wake: workers.Wake, Log: log}).Handler(),
+		Handler:           (&api.API{Store: st, Wake: workers.Wake, Log: log, MaxReportChars: cfg.ReportMaxChars}).Handler(),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       15 * time.Second,
 		WriteTimeout:      30 * time.Second,

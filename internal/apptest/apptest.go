@@ -76,7 +76,7 @@ func StartOn(t *testing.T, db testdb.DB, env Env) *App {
 	return a
 }
 
-// Submission is the JSON body of POST /api/cases.
+// Submission is the JSON body of POST /v1/cases.
 type Submission struct {
 	BookingReference string `json:"booking_reference"`
 	InvoiceNumber    string `json:"invoice_number"`
@@ -106,10 +106,18 @@ type Case struct {
 		PromisedDeliveryOn string `json:"promised_delivery_on"`
 		DeliveredOn        string `json:"delivered_on"`
 	} `json:"booking"`
+	RateDifferenceCents  int64        `json:"rate_difference_cents"`
+	RuleFlags            []RuleFlag   `json:"rule_flags"`
 	Recommendation       string       `json:"recommendation"`
 	RecommendationReason string       `json:"recommendation_reason"`
 	SubmittedAt          time.Time    `json:"submitted_at"`
 	AuditHistory         []AuditEvent `json:"audit_history"`
+}
+
+// RuleFlag is a discrepancy with the evidence for it.
+type RuleFlag struct {
+	Kind   string         `json:"kind"`
+	Detail map[string]any `json:"detail"`
 }
 
 // AuditEvent is one entry of a case's audit history.
@@ -122,12 +130,17 @@ type AuditEvent struct {
 	OccurredAt time.Time      `json:"occurred_at"`
 }
 
+// Raw is a request body sent byte for byte, instead of being encoded as JSON.
+type Raw string
+
 // Call sends a request and decodes the JSON response into out unless it is nil. It
 // returns the HTTP status, or 0 after failing the test. Safe to use from goroutines.
 func (a *App) Call(method, path string, header http.Header, body, out any) int {
 	a.t.Helper()
 	var payload bytes.Buffer
-	if body != nil {
+	if raw, ok := body.(Raw); ok {
+		payload.WriteString(string(raw))
+	} else if body != nil {
 		if err := json.NewEncoder(&payload).Encode(body); err != nil {
 			a.t.Error(err)
 			return 0
@@ -156,6 +169,17 @@ func (a *App) Call(method, path string, header http.Header, body, out any) int {
 	return resp.StatusCode
 }
 
+// Post sends a submission under key, or without the header when key is empty. out
+// receives the JSON response unless it is nil.
+func (a *App) Post(key string, body, out any) int {
+	a.t.Helper()
+	header := http.Header{}
+	if key != "" {
+		header.Set("Idempotency-Key", key)
+	}
+	return a.Call("POST", "/v1/cases", header, body, out)
+}
+
 // Submit posts an invoice under a new idempotency key and returns the case ID.
 func (a *App) Submit(s Submission) string {
 	a.t.Helper()
@@ -163,7 +187,7 @@ func (a *App) Submit(s Submission) string {
 		ID string `json:"id"`
 	}
 	header := http.Header{"Idempotency-Key": {rand.Text()}}
-	if status := a.Call("POST", "/api/cases", header, s, &accepted); status != http.StatusAccepted || accepted.ID == "" {
+	if status := a.Call("POST", "/v1/cases", header, s, &accepted); status != http.StatusAccepted || accepted.ID == "" {
 		a.t.Errorf("submit: want 202 and a case ID, got %d and %q", status, accepted.ID)
 	}
 	return accepted.ID
@@ -173,7 +197,7 @@ func (a *App) Submit(s Submission) string {
 func (a *App) Case(id string) Case {
 	a.t.Helper()
 	var c Case
-	if status := a.Call("GET", "/api/cases/"+id, nil, nil, &c); status != http.StatusOK {
+	if status := a.Call("GET", "/v1/cases/"+id, nil, nil, &c); status != http.StatusOK {
 		a.t.Fatalf("read case %s: status %d", id, status)
 	}
 	return c
@@ -185,7 +209,7 @@ func (a *App) Cases() []Case {
 	var list struct {
 		Cases []Case `json:"cases"`
 	}
-	if status := a.Call("GET", "/api/cases", nil, nil, &list); status != http.StatusOK {
+	if status := a.Call("GET", "/v1/cases", nil, nil, &list); status != http.StatusOK {
 		a.t.Fatalf("list cases: status %d", status)
 	}
 	return list.Cases

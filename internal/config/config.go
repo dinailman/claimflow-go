@@ -26,6 +26,11 @@ type Server struct {
 	TriageRetryDelay time.Duration
 	// ShutdownTimeout must be shorter than the host waits before it kills the process.
 	ShutdownTimeout time.Duration
+	// ReportMaxChars is the longest exception report a submission may carry.
+	ReportMaxChars int
+	// OverchargeToleranceBPS is how far above the agreed rate an invoice may go before
+	// it is flagged, in basis points: 200 is 2%.
+	OverchargeToleranceBPS int
 }
 
 // Migration configures the migrate and seed commands.
@@ -61,13 +66,16 @@ func LoadServer(getenv func(string) string) (Server, error) {
 		return d
 	}
 	cfg := Server{
-		DatabaseURL:       getenv("DATABASE_URL"),
-		Port:              number("PORT", 8090, 1, 65535),
-		TriageWorkers:     number("TRIAGE_WORKERS", 4, 0, 32),
-		TriageLease:       duration("TRIAGE_LEASE", time.Minute, time.Second, time.Hour),
-		TriageMaxAttempts: number("TRIAGE_MAX_ATTEMPTS", 5, 1, 20),
-		TriageRetryDelay:  duration("TRIAGE_RETRY_DELAY", 5*time.Second, time.Millisecond, 5*time.Minute),
-		ShutdownTimeout:   duration("SHUTDOWN_TIMEOUT", 20*time.Second, time.Second, 5*time.Minute),
+		DatabaseURL:            getenv("DATABASE_URL"),
+		Port:                   number("PORT", 8090, 1, 65535),
+		TriageWorkers:          number("TRIAGE_WORKERS", 4, 0, 32),
+		TriageLease:            duration("TRIAGE_LEASE", time.Minute, time.Second, time.Hour),
+		TriageMaxAttempts:      number("TRIAGE_MAX_ATTEMPTS", 5, 1, 20),
+		TriageRetryDelay:       duration("TRIAGE_RETRY_DELAY", 5*time.Second, time.Millisecond, 5*time.Minute),
+		ShutdownTimeout:        duration("SHUTDOWN_TIMEOUT", 20*time.Second, time.Second, 5*time.Minute),
+		OverchargeToleranceBPS: number("OVERCHARGE_TOLERANCE_BPS", 200, 0, 10_000),
+		// The upper bound keeps the report inside the request body limit.
+		ReportMaxChars: number("REPORT_MAX_CHARS", 2000, 1, 10000),
 	}
 	if cfg.DatabaseURL == "" {
 		errs = append(errs, errors.New("DATABASE_URL is required"))
