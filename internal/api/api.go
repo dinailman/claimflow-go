@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net/http"
 
+	"github.com/dinailman/claimflow-go/internal/auth"
 	"github.com/dinailman/claimflow-go/internal/store"
 )
 
@@ -15,6 +16,7 @@ type API struct {
 	Store *store.Store
 	Wake  func() // tells the workers that a job is waiting
 	Log   *slog.Logger
+	Auth  *auth.Auth
 }
 
 // Handler routes every endpoint. Handlers live in a file per feature.
@@ -28,6 +30,9 @@ func (a *API) Handler() http.Handler {
 	mux.HandleFunc("POST /api/cases", a.submitCase)
 	mux.HandleFunc("GET /api/cases", a.listCases)
 	mux.HandleFunc("GET /api/cases/{id}", a.readCase)
+	mux.HandleFunc("POST /api/login", a.logIn)
+	mux.HandleFunc("POST /api/logout", a.logOut)
+	mux.HandleFunc("POST /api/cases/{id}/decision", a.decideCase)
 	return mux
 }
 

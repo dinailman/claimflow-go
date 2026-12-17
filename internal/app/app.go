@@ -14,6 +14,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/dinailman/claimflow-go/internal/api"
+	"github.com/dinailman/claimflow-go/internal/auth"
 	"github.com/dinailman/claimflow-go/internal/config"
 	"github.com/dinailman/claimflow-go/internal/store"
 	"github.com/dinailman/claimflow-go/internal/worker"
@@ -49,7 +50,7 @@ func Serve(ctx context.Context, cfg config.Server, log *slog.Logger, ln net.List
 	}()
 
 	srv := &http.Server{
-		Handler:           (&api.API{Store: st, Wake: workers.Wake, Log: log}).Handler(),
+		Handler:           (&api.API{Store: st, Wake: workers.Wake, Log: log, Auth: auth.New(st)}).Handler(),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       15 * time.Second,
 		WriteTimeout:      30 * time.Second,

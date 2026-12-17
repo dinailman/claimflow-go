@@ -56,6 +56,14 @@ func LoadServer(getenv func(string) string) (Server, error) {
 	return cfg, errors.Join(errs...)
 }
 
+// LoadOwner reads the connection for commands that only change data as the owner.
+func LoadOwner(getenv func(string) string) (ownerDatabaseURL string, err error) {
+	if v := getenv("OWNER_DATABASE_URL"); v != "" {
+		return v, nil
+	}
+	return "", errors.New("OWNER_DATABASE_URL is required")
+}
+
 // LoadMigration reads the settings for the migrate and seed commands.
 func LoadMigration(getenv func(string) string) (Migration, error) {
 	cfg := Migration{OwnerDatabaseURL: getenv("OWNER_DATABASE_URL"), DatabaseURL: getenv("DATABASE_URL")}
