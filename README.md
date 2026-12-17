@@ -17,10 +17,11 @@ make test              # no database, network or API key needed
 make test-integration  # starts PostgreSQL in Docker
 ```
 
-Submit an invoice, then read the case it creates:
+Submit an invoice, then read the case it creates. Resending with the same
+`Idempotency-Key` returns the same case; sending different content under it is refused.
 
 ```bash
-curl -i localhost:8090/api/cases \
+curl -i localhost:8090/api/cases -H 'Idempotency-Key: my-first-submission' \
   -d '{"booking_reference":"BK-1001","invoice_number":"INV-1","invoice_cents":125000}'
 curl localhost:8090/api/cases/<id>
 curl localhost:8090/api/cases      # recent cases

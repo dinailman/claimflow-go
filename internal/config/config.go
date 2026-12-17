@@ -17,6 +17,8 @@ type Server struct {
 	// TriageWorkers is how many cases are triaged at once. With 0 the service accepts
 	// cases and leaves them pending.
 	TriageWorkers int
+	// ReportMaxChars is the longest exception report a submission may carry.
+	ReportMaxChars int
 }
 
 // Migration configures the migrate and seed commands.
@@ -44,6 +46,8 @@ func LoadServer(getenv func(string) string) (Server, error) {
 		DatabaseURL:   getenv("DATABASE_URL"),
 		Port:          number("PORT", 8090, 1, 65535),
 		TriageWorkers: number("TRIAGE_WORKERS", 4, 0, 32),
+		// The upper bound keeps the report inside the request body limit.
+		ReportMaxChars: number("REPORT_MAX_CHARS", 2000, 1, 10000),
 	}
 	if cfg.DatabaseURL == "" {
 		errs = append(errs, errors.New("DATABASE_URL is required"))

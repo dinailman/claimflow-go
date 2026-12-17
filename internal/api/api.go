@@ -15,6 +15,8 @@ type API struct {
 	Store *store.Store
 	Wake  func() // tells the workers that a job is waiting
 	Log   *slog.Logger
+	// MaxReportChars is the longest exception report a submission may carry.
+	MaxReportChars int
 }
 
 // Handler routes every endpoint. Handlers live in a file per feature.

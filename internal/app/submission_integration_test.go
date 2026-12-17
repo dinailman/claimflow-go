@@ -153,3 +153,124 @@ func TestOverlongIdempotencyKeyIsRefused(t *testing.T) {
 		t.Errorf("want a key at the limit accepted, got %d", status)
 	}
 }
+
+func TestInvalidSubmissionsAreRefusedWithEveryProblemAtOnce(t *testing.T) {
+	app := apptest.Start(t, nil)
+	tests := []struct {
+		name   string
+		body   string
+		fields []string
+	}{
+		{"nothing", `{}`, []string{"booking_reference", "invoice_number", "invoice_cents"}},
+		{"blank text", `{"booking_reference":" ","invoice_number":"\t","invoice_cents":1}`, []string{"booking_reference", "invoice_number"}},
+		{"zero amount", `{"booking_reference":"BK-1001","invoice_number":"A","invoice_cents":0}`, []string{"invoice_cents"}},
+		{"negative amount", `{"booking_reference":"BK-1001","invoice_number":"A","invoice_cents":-5}`, []string{"invoice_cents"}},
+		{"huge amount", `{"booking_reference":"BK-1001","invoice_number":"A","invoice_cents":9000000000000000000}`, []string{"invoice_cents"}},
+		{"euros", `{"booking_reference":"BK-1001","invoice_number":"A","invoice_cents":5,"currency":"EUR"}`, []string{"currency"}},
+		{"report too long", `{"booking_reference":"BK-1001","invoice_number":"A","invoice_cents":5,"exception_report":"` +
+			strings.Repeat("x", 2001) + `"}`, []string{"exception_report"}},
+		{"several at once", `{"invoice_cents":-1,"currency":"GBP","exception_report":"` + strings.Repeat("é", 2001) + `"}`,
+			[]string{"booking_reference", "invoice_number", "invoice_cents", "currency", "exception_report"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var refused refusal
+			status := app.Post("key-"+tt.name, apptest.Raw(tt.body), &refused)
+
+			if status != http.StatusUnprocessableEntity || refused.Error == "" {
+				t.Fatalf("want 422 with an explanation, got %d %+v", status, refused)
+			}
+			if len(refused.Fields) != len(tt.fields) {
+				t.Errorf("want problems with exactly %v, got %v", tt.fields, refused.Fields)
+			}
+			for _, f := range tt.fields {
+				if refused.Fields[f] == "" {
+					t.Errorf("want a problem reported for %s, got %v", f, refused.Fields)
+				}
+			}
+		})
+	}
+	if cases := app.Cases(); len(cases) != 0 {
+		t.Errorf("want no case, got %d", len(cases))
+	}
+}
+
+func TestReportLengthIsCountedInCharactersAndConfigurable(t *testing.T) {
+	app := apptest.Start(t, apptest.Env{"REPORT_MAX_CHARS": "10"})
+	invoice := apptest.CleanInvoice()
+
+	invoice.ExceptionReport = strings.Repeat("é", 10) // 20 bytes
+	if status := app.Post("key-1", invoice, nil); status != http.StatusAccepted {
+		t.Errorf("want a report at the limit accepted, got %d", status)
+	}
+	invoice.ExceptionReport += "é"
+	if status := app.Post("key-2", invoice, nil); status != http.StatusUnprocessableEntity {
+		t.Errorf("want a report over the limit refused, got %d", status)
+	}
+}
+
+func TestReportAtTheDefaultLimitIsAccepted(t *testing.T) {
+	app := apptest.Start(t, nil)
+	invoice := apptest.CleanInvoice()
+	invoice.ExceptionReport = strings.Repeat("x", 2000)
+
+	if status := app.Post("key-1", invoice, nil); status != http.StatusAccepted {
+		t.Errorf("want 202, got %d", status)
+	}
+}
+
+func TestRefusedSubmissionDoesNotUseUpItsKey(t *testing.T) {
+	app := apptest.Start(t, nil)
+	invalid := apptest.CleanInvoice()
+	invalid.InvoiceCents = 0
+	unknown := apptest.CleanInvoice()
+	unknown.BookingReference = "BK-9999"
+	corrected := apptest.CleanInvoice()
+	corrected.InvoiceCents = 130000
+
+	for _, refused := range []apptest.Submission{invalid, unknown} {
+		if status := app.Post("key-1", refused, nil); status != http.StatusUnprocessableEntity {
+			t.Fatalf("want 422, got %d", status)
+		}
+	}
+
+	if status := app.Post("key-1", corrected, nil); status != http.StatusAccepted {
+		t.Errorf("want the corrected submission accepted under the same key, got %d", status)
+	}
+}
+
+func TestOversizedAndMalformedBodiesAreRefusedWithoutDetails(t *testing.T) {
+	app := apptest.Start(t, nil)
+	tests := []struct {
+		name   string
+		body   string
+		status int
+	}{
+		{"oversized", `{"exception_report":"` + strings.Repeat("x", 1<<20) + `"}`, http.StatusRequestEntityTooLarge},
+		{"not json", `<xml/>`, http.StatusBadRequest},
+		{"truncated", `{"booking_reference":"BK-10`, http.StatusBadRequest},
+		{"empty", ``, http.StatusBadRequest},
+		{"wrong type", `{"invoice_cents":"12"}`, http.StatusBadRequest},
+		{"fractional amount", `{"invoice_cents":12.5}`, http.StatusBadRequest},
+		{"unknown field", `{"invoice_centz":12}`, http.StatusBadRequest},
+		{"two objects", `{} {}`, http.StatusBadRequest},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var refused refusal
+			status := app.Post("key-1", apptest.Raw(tt.body), &refused)
+
+			if status != tt.status || refused.Error == "" {
+				t.Fatalf("want %d with an explanation, got %d %+v", tt.status, status, refused)
+			}
+			for _, leak := range []string{"json:", "unmarshal", "Go value", "EOF", "invalid character", "struct", "http: "} {
+				if strings.Contains(refused.Error, leak) {
+					t.Errorf("the explanation exposes %q: %s", leak, refused.Error)
+				}
+			}
+		})
+	}
+	if cases := app.Cases(); len(cases) != 0 {
+		t.Errorf("want no case, got %+v", cases)
+	}
+}
