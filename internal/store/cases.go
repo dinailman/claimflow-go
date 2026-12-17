@@ -30,7 +30,8 @@ type Case struct {
 	ExceptionReport      string                `json:"exception_report,omitempty"`
 	Booking              Booking               `json:"booking"`
 	RateDifferenceCents  int64                 `json:"rate_difference_cents"` // negative for an undercharge
-	RuleFlags            []triage.Flag         `json:"rule_flags"`            // empty until triaged
+	RulesChecked         bool                  `json:"rules_checked"`         // false until triaged, or if triage failed first
+	RuleFlags            []triage.Flag         `json:"rule_flags"`            // says nothing unless RulesChecked
 	Extraction           *triage.Extraction    `json:"extraction,omitempty"`  // absent until triaged, or without a report
 	Recommendation       triage.Recommendation `json:"recommendation,omitempty"`
 	RecommendationReason string                `json:"recommendation_reason,omitempty"`
@@ -54,7 +55,7 @@ const selectCase = `
 	SELECT cs.id::text, cs.status, cs.invoice_number, cs.invoice_cents, coalesce(cs.exception_report, ''),
 		b.reference, c.name, b.origin, b.destination, b.agreed_rate_cents,
 		b.promised_delivery_on::text, coalesce(b.delivered_on::text, ''),
-		cs.invoice_cents - b.agreed_rate_cents,
+		cs.invoice_cents - b.agreed_rate_cents, cs.rules_checked,
 		(SELECT coalesce(jsonb_agg(jsonb_build_object('kind', f.kind, 'detail', f.detail) ORDER BY f.kind), '[]')
 			FROM rule_flags f WHERE f.case_id = cs.id),
 		(SELECT to_jsonb(e) FROM extractions e WHERE e.case_id = cs.id),
@@ -68,7 +69,7 @@ func scanCase(row pgx.CollectableRow) (Case, error) {
 	err := row.Scan(&c.ID, &c.Status, &c.InvoiceNumber, &c.InvoiceCents, &c.ExceptionReport,
 		&c.Booking.Reference, &c.Booking.Carrier, &c.Booking.Origin, &c.Booking.Destination, &c.Booking.AgreedRateCents,
 		&c.Booking.PromisedDeliveryOn, &c.Booking.DeliveredOn,
-		&c.RateDifferenceCents, &c.RuleFlags, &c.Extraction,
+		&c.RateDifferenceCents, &c.RulesChecked, &c.RuleFlags, &c.Extraction,
 		&c.Recommendation, &c.RecommendationReason, &c.SubmittedAt)
 	return c, err
 }

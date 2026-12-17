@@ -198,7 +198,7 @@ func (p *Pool) gaveUp(ctx context.Context, job store.Job) triage.Result {
 				in.ExtractionFailure = "Automatic triage failed before the report could be used."
 			}
 			evidence := p.rules.Assess(in)
-			result.Flags, result.Extraction = evidence.Flags, evidence.Extraction
+			result.RulesChecked, result.Flags, result.Extraction = evidence.RulesChecked, evidence.Flags, evidence.Extraction
 			// A repeated invoice number is proof enough by itself. Any other finding could look
 			// different with the evidence that is missing, so it stays a manual review.
 			if slices.ContainsFunc(evidence.Flags, func(f triage.Flag) bool { return f.Kind == triage.ExactDuplicate }) {

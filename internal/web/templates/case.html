@@ -78,8 +78,10 @@
     </ul>
   {{else if .Polling}}
     <p class="muted">Checked during triage.</p>
+  {{else if .Case.RulesChecked}}
+    <p>No rule flags. The checks found no earlier invoice, no amount above the overcharge tolerance and no late delivery.</p>
   {{else}}
-    <p>No rule flags. The invoice matches the booking.</p>
+    <p class="error"><span aria-hidden="true">!</span> <strong>The rule checks did not run.</strong> Look for an earlier invoice, an overcharge and a late delivery yourself.</p>
   {{end}}
 </section>
 

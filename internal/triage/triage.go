@@ -31,6 +31,8 @@ type EarlierCase struct {
 
 // Result is what triage concluded.
 type Result struct {
+	// RulesChecked is false if the rules could not be checked. No flags then means nothing.
+	RulesChecked   bool
 	Flags          []Flag
 	Extraction     *Extraction // nil only when there is no exception report
 	Recommendation Recommendation
@@ -42,5 +44,5 @@ func (r Rules) Assess(in Input) Result {
 	flags := r.check(in)
 	extraction := in.extraction()
 	recommendation, reason := Recommend(in, flags, extraction)
-	return Result{Flags: flags, Extraction: extraction, Recommendation: recommendation, Reason: reason}
+	return Result{RulesChecked: true, Flags: flags, Extraction: extraction, Recommendation: recommendation, Reason: reason}
 }

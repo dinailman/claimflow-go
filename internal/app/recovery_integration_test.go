@@ -144,7 +144,7 @@ func TestCaseThatKeepsFailingGoesToManualReviewWithItsFlags(t *testing.T) {
 	c := app.WaitForTriage(app.Submit(overcharged))
 
 	wantGivenUp(t, c, "attempt 3 of 3")
-	if len(c.RuleFlags) != 1 || c.RuleFlags[0].Kind != "overcharge" {
+	if !c.RulesChecked || len(c.RuleFlags) != 1 || c.RuleFlags[0].Kind != "overcharge" {
 		t.Errorf("want the overcharge still shown to the reviewer, got %+v", c.RuleFlags)
 	}
 }
@@ -161,6 +161,12 @@ func TestCaseWhoseFlagsCannotBeSavedStillGoesToManualReview(t *testing.T) {
 	c := app.WaitForTriage(app.Submit(overcharged))
 
 	wantGivenUp(t, c, "rule checks are missing")
+	if c.RulesChecked {
+		t.Error("want the case to say that the rules were not checked")
+	}
+	p := browse(t, app, "/cases/"+c.ID, nil, nil)
+	p.mustContain(t, "The rule checks did not run")
+	p.mustNotContain(t, "No rule flags")
 }
 
 // The process never reports these failures, because it dies first.

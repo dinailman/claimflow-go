@@ -243,6 +243,21 @@ func TestCasePageGathersTheEvidence(t *testing.T) {
 	p.mustNotContain(t, "Reason:")
 }
 
+func TestNoRuleFlagsIsNotCalledAMatch(t *testing.T) {
+	app := apptest.Start(t, nil)
+	undercharge := apptest.CleanInvoice()
+	undercharge.InvoiceCents = 100000
+	id := app.Submit(undercharge)
+	if c := app.WaitForTriage(id); !c.RulesChecked || len(c.RuleFlags) != 0 {
+		t.Fatalf("want the rules checked without a flag, got %+v", c)
+	}
+
+	p := browse(t, app, "/cases/"+id, nil, nil)
+
+	p.mustContain(t, "No rule flags", "$250.00 under the agreed rate")
+	p.mustNotContain(t, "matches the booking", "did not run")
+}
+
 func TestUnknownCasePageIsNotFound(t *testing.T) {
 	app := apptest.Start(t, nil)
 	for _, id := range []string{"00000000-0000-0000-0000-000000000000", "nonsense"} {

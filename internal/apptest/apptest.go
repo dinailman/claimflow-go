@@ -143,6 +143,7 @@ type Case struct {
 	} `json:"booking"`
 	RateDifferenceCents  int64        `json:"rate_difference_cents"`
 	RuleFlags            []RuleFlag   `json:"rule_flags"`
+	RulesChecked         bool         `json:"rules_checked"`
 	Extraction           *Extraction  `json:"extraction"`
 	Recommendation       string       `json:"recommendation"`
 	RecommendationReason string       `json:"recommendation_reason"`

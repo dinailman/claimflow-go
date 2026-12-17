@@ -61,8 +61,9 @@ func (s *Store) SaveTriage(ctx context.Context, job Job, result triage.Result) e
 			}
 		}
 		_, err := tx.Exec(ctx, `
-			UPDATE cases SET status = $2, recommendation = $3, recommendation_reason = $4, updated_at = now()
-			WHERE id = $1`, job.CaseID, AwaitingDecision, result.Recommendation, result.Reason)
+			UPDATE cases SET status = $2, recommendation = $3, recommendation_reason = $4, rules_checked = $5,
+				updated_at = now()
+			WHERE id = $1`, job.CaseID, AwaitingDecision, result.Recommendation, result.Reason, result.RulesChecked)
 		if err != nil {
 			return fmt.Errorf("save recommendation: %w", err)
 		}
