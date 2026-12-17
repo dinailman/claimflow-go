@@ -1,0 +1,18 @@
+package extraction
+
+// price is what a model costs in millionths of a dollar per million tokens.
+type price struct{ input, output int64 }
+
+// listPrices is the standard paid tier of https://ai.google.dev/gemini-api/docs/pricing, as
+// read on 2026-12-17. Thinking is billed as output. A model that is not listed here cannot
+// be used, because its spending could not be limited.
+var listPrices = map[string]price{
+	"gemini-3.5-flash-lite": {input: 300_000, output: 2_500_000},
+	"gemini-3.1-flash-lite": {input: 250_000, output: 1_500_000},
+}
+
+// cost is in millionths of a dollar, rounded up.
+func (p price) cost(inputTokens, outputTokens int64) int64 {
+	const perTokens = 1_000_000
+	return (inputTokens*p.input + outputTokens*p.output + perTokens - 1) / perTokens
+}
