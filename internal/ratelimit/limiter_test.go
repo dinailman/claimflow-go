@@ -29,16 +29,21 @@ func TestLimitResetsAfterTheWindow(t *testing.T) {
 	})
 }
 
-// The tests above cannot see memory use, so this one looks inside.
-func TestMemoryIsBounded(t *testing.T) {
+// Memory is bounded by forgetting the client whose window started first, which a caller
+// sees as that client being allowed again early. Everyone else keeps their limit.
+func TestOldestClientIsForgottenWhenFull(t *testing.T) {
 	l := New(1, time.Hour)
-	for n := range 2 * maxClients {
+	for n := range maxClients {
 		l.Allow(strconv.Itoa(n))
 	}
-	if len(l.clients) != maxClients || len(l.oldestFirst) != maxClients {
-		t.Errorf("want %d clients, got %d and %d", maxClients, len(l.clients), len(l.oldestFirst))
+	if ok, _ := l.Allow("0"); ok {
+		t.Fatal("want the first client still limited while there is room")
 	}
-	if ok, _ := l.Allow(strconv.Itoa(2*maxClients - 1)); ok {
+	l.Allow("one too many")
+	if ok, _ := l.Allow("0"); !ok {
+		t.Error("want the first client forgotten to make room")
+	}
+	if ok, _ := l.Allow(strconv.Itoa(maxClients - 1)); ok {
 		t.Error("want the latest client still limited")
 	}
 }
