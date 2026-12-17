@@ -4,6 +4,7 @@ package app_test
 
 import (
 	"context"
+	"crypto/rand"
 	"net/http"
 	"strings"
 	"sync"
@@ -273,4 +274,35 @@ func TestOversizedAndMalformedBodiesAreRefusedWithoutDetails(t *testing.T) {
 	if cases := app.Cases(); len(cases) != 0 {
 		t.Errorf("want no case, got %+v", cases)
 	}
+}
+
+// PostgreSQL cannot store these, so without a check the client's mistake would come
+// back as our internal error.
+func TestTextTheDatabaseCannotStoreIsRefused(t *testing.T) {
+	app := apptest.Start(t, nil)
+	for _, field := range []string{"booking_reference", "invoice_number", "exception_report"} {
+		body := map[string]any{"booking_reference": "BK-1001", "invoice_number": "INV-1", "invoice_cents": 125000}
+		body[field] = "a\x00b"
+		var refused struct{ Fields map[string]string }
+		if status := app.Post("nul-"+field, body, &refused); status != http.StatusUnprocessableEntity || refused.Fields[field] == "" {
+			t.Errorf("%s: got status %d, fields %v", field, status, refused.Fields)
+		}
+	}
+	// Random text, because PostgreSQL compresses a repeated character small enough to index.
+	long := apptest.CleanInvoice()
+	long.InvoiceNumber = randomText(8000)
+	if status := app.Post("long-number", long, nil); status != http.StatusUnprocessableEntity {
+		t.Errorf("an invoice number too long to index: got status %d", status)
+	}
+	if status := app.Post("caf\xe9", map[string]any{}, nil); status != http.StatusBadRequest {
+		t.Errorf("a key that is not printable ASCII: got status %d", status)
+	}
+}
+
+func randomText(n int) string {
+	var b strings.Builder
+	for b.Len() < n {
+		b.WriteString(rand.Text())
+	}
+	return b.String()
 }

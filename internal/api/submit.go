@@ -21,7 +21,14 @@ const (
 	// maxInvoiceCents is $10 million. A larger amount is far more likely to be a
 	// client bug, such as a value in the wrong unit, than a real invoice.
 	maxInvoiceCents = 1_000_000_000
+	// maxReferenceChars is generous for a real reference or invoice number. PostgreSQL
+	// refuses to index very long values.
+	maxReferenceChars = 100
 )
+
+// nulProblem explains the one character that is valid JSON but that PostgreSQL text
+// cannot hold.
+const nulProblem = "must not contain NUL characters"
 
 // submitRequest uses pointers so that a missing field can be told from a zero one.
 type submitRequest struct {
@@ -87,6 +94,8 @@ func keyProblem(key string) string {
 		return "is required"
 	case len(key) > maxKeyLength:
 		return fmt.Sprintf("must be at most %d bytes", maxKeyLength)
+	case strings.ContainsFunc(key, func(r rune) bool { return r < ' ' || r > '~' }):
+		return "must be printable ASCII"
 	}
 	return ""
 }
@@ -120,7 +129,13 @@ func (a *API) validate(req submitRequest) (store.Submission, map[string]string) 
 			problems[field] = "is required"
 			return ""
 		}
-		return strings.TrimSpace(*v)
+		value := strings.TrimSpace(*v)
+		if utf8.RuneCountInString(value) > maxReferenceChars {
+			problems[field] = fmt.Sprintf("must be at most %d characters", maxReferenceChars)
+		} else if strings.ContainsRune(value, 0) {
+			problems[field] = nulProblem
+		}
+		return value
 	}
 	sub := store.Submission{
 		BookingReference: text("booking_reference", req.BookingReference),
@@ -143,6 +158,8 @@ func (a *API) validate(req submitRequest) (store.Submission, map[string]string) 
 		sub.ExceptionReport = strings.TrimSpace(*req.ExceptionReport)
 		if n := utf8.RuneCountInString(sub.ExceptionReport); n > a.MaxReportChars {
 			problems["exception_report"] = fmt.Sprintf("must be at most %d characters, got %d", a.MaxReportChars, n)
+		} else if strings.ContainsRune(sub.ExceptionReport, 0) {
+			problems["exception_report"] = nulProblem
 		}
 	}
 	return sub, problems
