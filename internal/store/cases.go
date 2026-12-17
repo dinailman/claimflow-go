@@ -1,0 +1,76 @@
+package store
+
+import (
+	"context"
+	"fmt"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+
+	"github.com/dinailman/claimflow-go/internal/triage"
+)
+
+// Status is where a case is in its lifecycle.
+type Status string
+
+const (
+	PendingTriage    Status = "pending_triage"
+	Triaging         Status = "triaging"
+	AwaitingDecision Status = "awaiting_decision"
+)
+
+// Case is a submitted invoice as readers see it. Optional text is empty when absent.
+type Case struct {
+	ID                   string                `json:"id"`
+	Status               Status                `json:"status"`
+	InvoiceNumber        string                `json:"invoice_number"`
+	InvoiceCents         int64                 `json:"invoice_cents"`
+	ExceptionReport      string                `json:"exception_report,omitempty"`
+	Booking              Booking               `json:"booking"`
+	Recommendation       triage.Recommendation `json:"recommendation,omitempty"`
+	RecommendationReason string                `json:"recommendation_reason,omitempty"`
+	SubmittedAt          time.Time             `json:"submitted_at"`
+}
+
+// Booking is what the shipper agreed with the carrier. Dates are YYYY-MM-DD.
+type Booking struct {
+	Reference          string `json:"reference"`
+	Carrier            string `json:"carrier"`
+	Origin             string `json:"origin"`
+	Destination        string `json:"destination"`
+	AgreedRateCents    int64  `json:"agreed_rate_cents"`
+	PromisedDeliveryOn string `json:"promised_delivery_on"`
+	DeliveredOn        string `json:"delivered_on,omitempty"`
+}
+
+// selectCase and scanCase list the same columns in the same order.
+const selectCase = `
+	SELECT cs.id::text, cs.status, cs.invoice_number, cs.invoice_cents, coalesce(cs.exception_report, ''),
+		b.reference, c.name, b.origin, b.destination, b.agreed_rate_cents,
+		b.promised_delivery_on::text, coalesce(b.delivered_on::text, ''),
+		coalesce(cs.recommendation, ''), coalesce(cs.recommendation_reason, ''), cs.created_at
+	FROM cases cs
+	JOIN bookings b ON b.id = cs.booking_id
+	JOIN carriers c ON c.id = cs.carrier_id`
+
+func scanCase(row pgx.CollectableRow) (Case, error) {
+	var c Case
+	err := row.Scan(&c.ID, &c.Status, &c.InvoiceNumber, &c.InvoiceCents, &c.ExceptionReport,
+		&c.Booking.Reference, &c.Booking.Carrier, &c.Booking.Origin, &c.Booking.Destination, &c.Booking.AgreedRateCents,
+		&c.Booking.PromisedDeliveryOn, &c.Booking.DeliveredOn,
+		&c.Recommendation, &c.RecommendationReason, &c.SubmittedAt)
+	return c, err
+}
+
+// Case reads one case.
+func (s *Store) Case(ctx context.Context, id string) (Case, error) {
+	rows, err := s.db.Query(ctx, selectCase+` WHERE cs.id = $1`, id)
+	if err != nil {
+		return Case{}, fmt.Errorf("read case: %w", err)
+	}
+	c, err := pgx.CollectExactlyOneRow(rows, scanCase)
+	if err != nil {
+		return Case{}, fmt.Errorf("read case: %w", err)
+	}
+	return c, nil
+}
