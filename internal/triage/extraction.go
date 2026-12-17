@@ -115,10 +115,8 @@ type normalised struct {
 func normalise(s string) normalised {
 	var n normalised
 	for i, r := range s {
-		size := utf8.RuneLen(r)
-		if r == utf8.RuneError {
-			size = 1
-		}
+		// Not RuneLen: U+FFFD stands for a broken byte, but can also be in the text itself.
+		_, size := utf8.DecodeRuneInString(s[i:])
 		if unicode.IsSpace(r) {
 			switch {
 			case len(n.runes) == 0:

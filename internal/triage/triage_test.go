@@ -388,6 +388,8 @@ func TestQuoteSpanFindsTheOriginalWords(t *testing.T) {
 		{"spacing differs", "Two pallets \n  were   crushed.", "pallets were crushed", "pallets \n  were   crushed", true},
 		{"spacing in the quote differs", "Two pallets were crushed.", "pallets   were\tcrushed", "pallets were crushed", true},
 		{"after multibyte text", "Überschreitung: Ärger — crushed box", "crushed box", "crushed box", true},
+		{"ends in a replacement character", "Box crushed \uFFFD today", "crushed \uFFFD", "crushed \uFFFD", true},
+		{"ends in a byte that is not text", "Box crushed \xff today", "crushed \uFFFD", "crushed \xff", true},
 		{"later occurrence when the first splits a word", "scarred, then a car hit it", "car", "car", true},
 		{"not a whole word", "The cartons arrived", "cart", "", false},
 		{"absent", "All fine.", "crushed", "", false},
