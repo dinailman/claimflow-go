@@ -16,3 +16,9 @@ func (p price) cost(inputTokens, outputTokens int) int64 {
 	const perTokens = 1_000_000
 	return (int64(inputTokens)*p.input + int64(outputTokens)*p.output + perTokens - 1) / perTokens
 }
+
+// worstCase is the most that reading the report can cost. Every token stands for at least
+// one byte, so the request cannot hold more tokens than bytes.
+func (p price) worstCase(report string) int64 {
+	return p.cost(len(requestBody(report)), maxOutputTokens)
+}

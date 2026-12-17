@@ -81,3 +81,10 @@ func RetryAfter(err error) time.Duration {
 	}
 	return 0
 }
+
+// IsRateLimited reports whether the provider refused a call only because of its limits,
+// which says nothing about the report or the model.
+func IsRateLimited(err error) bool {
+	var f *Failure
+	return errors.As(err, &f) && f.outcome == rateLimited
+}

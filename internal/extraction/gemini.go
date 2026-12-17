@@ -76,21 +76,26 @@ type Call struct {
 }
 
 // WorstCaseCost is the most that reading this report can cost, in millionths of a dollar.
-// Every token stands for at least one byte, so the request cannot hold more tokens than bytes.
 func (g *Gemini) WorstCaseCost(report string) int64 {
-	return g.price.cost(len(requestBody(report)), maxOutputTokens)
+	return g.price.worstCase(report)
 }
 
 // Ask sends the report to the model once. The Call is filled in even when it fails.
 func (g *Gemini) Ask(ctx context.Context, report string) (triage.Claims, Call, error) {
-	call := Call{Outcome: string(answered), CostMicroUSD: g.WorstCaseCost(report)}
+	call := Call{CostMicroUSD: g.WorstCaseCost(report)}
 	started := time.Now()
 	claims, failure := g.ask(ctx, report, &call)
 	call.Latency = time.Since(started)
+	return finish(claims, call, failure)
+}
+
+// finish turns the end of a call, live or recorded, into what its caller sees.
+func finish(claims triage.Claims, call Call, failure *Failure) (triage.Claims, Call, error) {
 	if failure != nil {
 		call.Outcome = string(failure.outcome)
 		return triage.Claims{}, call, failure.err()
 	}
+	call.Outcome = string(answered)
 	return claims, call, nil
 }
 
@@ -126,11 +131,17 @@ func (g *Gemini) ask(ctx context.Context, report string, call *Call) (triage.Cla
 	case len(body) > maxResponseBytes:
 		return triage.Claims{}, &Failure{outcome: unusable}
 	}
+	return g.price.readResponse(body, call)
+}
+
+// readResponse reads a successful response, live or recorded, and fills in what the call
+// used and cost.
+func (p price) readResponse(body []byte, call *Call) (triage.Claims, *Failure) {
 	call.Response = body
 	claims, used, failure := decodeResponse(body)
 	if used != nil {
 		call.InputTokens, call.OutputTokens = used.input, used.output
-		call.CostMicroUSD = g.price.cost(used.input, used.output)
+		call.CostMicroUSD = p.cost(used.input, used.output)
 	}
 	return claims, failure
 }

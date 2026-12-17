@@ -1,5 +1,3 @@
-//go:build integration
-
 package apptest
 
 import (
@@ -10,6 +8,9 @@ import (
 	"sync"
 	"testing"
 )
+
+// Env overrides environment variables. {"TRIAGE_WORKERS": "0"} keeps cases pending.
+type Env map[string]string
 
 // GeminiKey is the API key the stub expects.
 const GeminiKey = "test-key-that-must-stay-secret"

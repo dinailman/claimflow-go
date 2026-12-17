@@ -65,6 +65,10 @@ func Recommend(in Input, flags []Flag, extraction *Extraction) (Recommendation, 
 	}
 }
 
+// Reliable reports whether the policy may rely on the extraction as evidence. When it may
+// not, the case falls back to manual review.
+func (e *Extraction) Reliable() bool { return weakness(e) == "" }
+
 // weakness says why an extraction cannot be relied on, or returns "" if it can.
 func weakness(e *Extraction) string {
 	switch {

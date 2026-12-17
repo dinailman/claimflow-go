@@ -57,6 +57,42 @@ const (
 	ExtractorGemini = "gemini"
 )
 
+// DefaultOverchargeToleranceBPS and DefaultLLMTimeout are shared with the evals, so that
+// they measure the service as it runs by default.
+const (
+	DefaultOverchargeToleranceBPS = 200
+	DefaultLLMTimeout             = 15 * time.Second
+)
+
+// Gemini is how to reach the model, for the service and the evals alike.
+type Gemini struct {
+	APIKey  string // a secret, so never log this struct
+	Model   string
+	BaseURL string
+}
+
+// LoadGemini reads the settings without judging them, because a fake or recorded run needs
+// no key. Call Check before asking the model.
+func LoadGemini(getenv func(string) string) Gemini {
+	return Gemini{
+		APIKey:  strings.TrimSpace(getenv("GEMINI_API_KEY")),
+		Model:   cmp.Or(getenv("GEMINI_MODEL"), "gemini-3.5-flash-lite"),
+		BaseURL: strings.TrimRight(cmp.Or(getenv("GEMINI_BASE_URL"), "https://generativelanguage.googleapis.com"), "/"),
+	}
+}
+
+// Check reports whether the model can be asked, and without exposing the key.
+func (g Gemini) Check() error {
+	var errs []error
+	if g.APIKey == "" {
+		errs = append(errs, errors.New("GEMINI_API_KEY is required to use Gemini"))
+	}
+	if !safeForKey(g.BaseURL) {
+		errs = append(errs, errors.New("GEMINI_BASE_URL must be an https URL, because the API key is sent to it"))
+	}
+	return errors.Join(errs...)
+}
+
 // Migration configures the migrate and seed commands.
 type Migration struct {
 	OwnerDatabaseURL string
@@ -89,6 +125,7 @@ func LoadServer(getenv func(string) string) (Server, error) {
 		}
 		return d
 	}
+	gemini := LoadGemini(getenv)
 	cfg := Server{
 		DatabaseURL:            getenv("DATABASE_URL"),
 		Port:                   number("PORT", 8090, 1, 65535),
@@ -97,25 +134,20 @@ func LoadServer(getenv func(string) string) (Server, error) {
 		TriageMaxAttempts:      number("TRIAGE_MAX_ATTEMPTS", 5, 1, 20),
 		TriageRetryDelay:       duration("TRIAGE_RETRY_DELAY", 5*time.Second, time.Millisecond, 5*time.Minute),
 		ShutdownTimeout:        duration("SHUTDOWN_TIMEOUT", 20*time.Second, time.Second, 5*time.Minute),
-		OverchargeToleranceBPS: number("OVERCHARGE_TOLERANCE_BPS", 200, 0, 10_000),
+		OverchargeToleranceBPS: number("OVERCHARGE_TOLERANCE_BPS", DefaultOverchargeToleranceBPS, 0, 10_000),
 		// The upper bound keeps the report inside the request body limit.
 		ReportMaxChars:      number("REPORT_MAX_CHARS", 2000, 1, 10000),
 		Extractor:           cmp.Or(getenv("EXTRACTOR"), ExtractorFake),
-		GeminiAPIKey:        strings.TrimSpace(getenv("GEMINI_API_KEY")),
-		GeminiModel:         cmp.Or(getenv("GEMINI_MODEL"), "gemini-3.5-flash-lite"),
-		GeminiBaseURL:       strings.TrimRight(cmp.Or(getenv("GEMINI_BASE_URL"), "https://generativelanguage.googleapis.com"), "/"),
-		LLMTimeout:          duration("LLM_TIMEOUT", 15*time.Second, 100*time.Millisecond, 5*time.Minute),
+		GeminiAPIKey:        gemini.APIKey,
+		GeminiModel:         gemini.Model,
+		GeminiBaseURL:       gemini.BaseURL,
+		LLMTimeout:          duration("LLM_TIMEOUT", DefaultLLMTimeout, 100*time.Millisecond, 5*time.Minute),
 		LLMDailyBudgetCents: number("LLM_DAILY_BUDGET_CENTS", 50, 0, 10_000),
 	}
 	switch cfg.Extractor {
 	case ExtractorFake:
 	case ExtractorGemini:
-		if cfg.GeminiAPIKey == "" {
-			errs = append(errs, errors.New("GEMINI_API_KEY is required when EXTRACTOR is gemini"))
-		}
-		if !safeForKey(cfg.GeminiBaseURL) {
-			errs = append(errs, errors.New("GEMINI_BASE_URL must be an https URL, because the API key is sent to it"))
-		}
+		errs = append(errs, gemini.Check()) // Join drops a nil
 		// Triage may use three quarters of the lease. Stopping a call at half of it leaves time
 		// to save what happened, so a slow model is reported as such.
 		if cfg.LLMTimeout > cfg.TriageLease/2 {

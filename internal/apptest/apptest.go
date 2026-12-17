@@ -54,9 +54,6 @@ func (b *logBuffer) Write(p []byte) (int, error) {
 	return b.text.Write(p)
 }
 
-// Env overrides environment variables. {"TRIAGE_WORKERS": "0"} keeps cases pending.
-type Env map[string]string
-
 // Start runs the service on its own seeded database.
 func Start(t *testing.T, env Env) *App {
 	t.Helper()
