@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 )
 
 // ErrLeaseLost means the job no longer belongs to the worker that claimed it.
@@ -83,14 +84,28 @@ func (s *Store) NextJobDue(ctx context.Context) (wait time.Duration, ok bool, er
 	return *due, true, nil
 }
 
+// RetryJob gives up the lease after a failed attempt and makes the job due again after
+// delay. It returns ErrLeaseLost if the job is no longer the caller's.
+func (s *Store) RetryJob(ctx context.Context, job Job, delay time.Duration) error {
+	tag, err := s.db.Exec(ctx, `
+		UPDATE jobs SET state = 'ready', run_at = now() + $3::interval, lease_token = NULL, lease_expires_at = NULL
+		WHERE id = $1 AND lease_token = $2`, job.ID, job.LeaseToken, delay)
+	return leaseHeld(tag, err, "retry job")
+}
+
 // finishJob marks a job done inside the transaction that saves its result, so a worker
 // that lost its lease saves nothing.
 func finishJob(ctx context.Context, tx pgx.Tx, job Job) error {
 	tag, err := tx.Exec(ctx, `
 		UPDATE jobs SET state = 'done', lease_token = NULL, lease_expires_at = NULL
 		WHERE id = $1 AND lease_token = $2`, job.ID, job.LeaseToken)
+	return leaseHeld(tag, err, "finish job")
+}
+
+// leaseHeld turns an update that matched no lease token into ErrLeaseLost.
+func leaseHeld(tag pgconn.CommandTag, err error, action string) error {
 	if err != nil {
-		return fmt.Errorf("finish job: %w", err)
+		return fmt.Errorf("%s: %w", action, err)
 	}
 	if tag.RowsAffected() == 0 {
 		return ErrLeaseLost

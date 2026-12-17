@@ -35,7 +35,10 @@ func Serve(ctx context.Context, cfg config.Server, log *slog.Logger, ln net.List
 	}
 
 	st := store.New(db)
-	workers := worker.NewPool(st, log, cfg.TriageWorkers)
+	workers := worker.NewPool(st, log, worker.Config{
+		Workers: cfg.TriageWorkers, Lease: cfg.TriageLease,
+		MaxAttempts: cfg.TriageMaxAttempts, RetryDelay: cfg.TriageRetryDelay,
+	})
 	workersDone := make(chan struct{})
 	workersCtx, stopWorkers := context.WithCancel(ctx)
 	go func() {

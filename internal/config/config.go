@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"strconv"
+	"time"
 )
 
 // Server configures the running service. It deliberately has no owner connection:
@@ -17,6 +18,12 @@ type Server struct {
 	// TriageWorkers is how many cases are triaged at once. With 0 the service accepts
 	// cases and leaves them pending.
 	TriageWorkers int
+	// TriageLease is how long a worker may hold a job before another one takes it over.
+	TriageLease time.Duration
+	// TriageMaxAttempts is how often a case is tried before it goes to manual review.
+	TriageMaxAttempts int
+	// TriageRetryDelay is the first delay after a failure. Later ones double.
+	TriageRetryDelay time.Duration
 }
 
 // Migration configures the migrate and seed commands.
@@ -40,10 +47,24 @@ func LoadServer(getenv func(string) string) (Server, error) {
 		}
 		return n
 	}
+	duration := func(name string, fallback, lowest, highest time.Duration) time.Duration {
+		v := getenv(name)
+		if v == "" {
+			return fallback
+		}
+		d, err := time.ParseDuration(v)
+		if err != nil || d < lowest || d > highest {
+			errs = append(errs, fmt.Errorf("%s must be a duration from %v to %v, got %q", name, lowest, highest, v))
+		}
+		return d
+	}
 	cfg := Server{
-		DatabaseURL:   getenv("DATABASE_URL"),
-		Port:          number("PORT", 8090, 1, 65535),
-		TriageWorkers: number("TRIAGE_WORKERS", 4, 0, 32),
+		DatabaseURL:       getenv("DATABASE_URL"),
+		Port:              number("PORT", 8090, 1, 65535),
+		TriageWorkers:     number("TRIAGE_WORKERS", 4, 0, 32),
+		TriageLease:       duration("TRIAGE_LEASE", time.Minute, time.Second, time.Hour),
+		TriageMaxAttempts: number("TRIAGE_MAX_ATTEMPTS", 5, 1, 20),
+		TriageRetryDelay:  duration("TRIAGE_RETRY_DELAY", 5*time.Second, time.Millisecond, 5*time.Minute),
 	}
 	if cfg.DatabaseURL == "" {
 		errs = append(errs, errors.New("DATABASE_URL is required"))
