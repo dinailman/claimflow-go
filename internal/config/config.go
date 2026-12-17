@@ -2,9 +2,12 @@
 package config
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"log/slog"
+	"net/netip"
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -35,7 +38,24 @@ type Server struct {
 	// OverchargeToleranceBPS is how far above the agreed rate an invoice may go before
 	// it is flagged, in basis points: 200 is 2%.
 	OverchargeToleranceBPS int
+	// Extractor is what reads exception reports: ExtractorFake or ExtractorGemini. The
+	// settings below only matter for Gemini.
+	Extractor     string
+	GeminiAPIKey  string // a secret, so never log this struct
+	GeminiModel   string
+	GeminiBaseURL string
+	// LLMTimeout is how long one model call may take.
+	LLMTimeout time.Duration
+	// LLMDailyBudgetCents is the most that may be spent on model calls in one UTC day, at
+	// list prices.
+	LLMDailyBudgetCents int
 }
+
+// The values of Server.Extractor.
+const (
+	ExtractorFake   = "fake"
+	ExtractorGemini = "gemini"
+)
 
 // Migration configures the migrate and seed commands.
 type Migration struct {
@@ -79,7 +99,30 @@ func LoadServer(getenv func(string) string) (Server, error) {
 		ShutdownTimeout:        duration("SHUTDOWN_TIMEOUT", 20*time.Second, time.Second, 5*time.Minute),
 		OverchargeToleranceBPS: number("OVERCHARGE_TOLERANCE_BPS", 200, 0, 10_000),
 		// The upper bound keeps the report inside the request body limit.
-		ReportMaxChars: number("REPORT_MAX_CHARS", 2000, 1, 10000),
+		ReportMaxChars:      number("REPORT_MAX_CHARS", 2000, 1, 10000),
+		Extractor:           cmp.Or(getenv("EXTRACTOR"), ExtractorFake),
+		GeminiAPIKey:        strings.TrimSpace(getenv("GEMINI_API_KEY")),
+		GeminiModel:         cmp.Or(getenv("GEMINI_MODEL"), "gemini-3.5-flash-lite"),
+		GeminiBaseURL:       strings.TrimRight(cmp.Or(getenv("GEMINI_BASE_URL"), "https://generativelanguage.googleapis.com"), "/"),
+		LLMTimeout:          duration("LLM_TIMEOUT", 15*time.Second, 100*time.Millisecond, 5*time.Minute),
+		LLMDailyBudgetCents: number("LLM_DAILY_BUDGET_CENTS", 50, 0, 10_000),
+	}
+	switch cfg.Extractor {
+	case ExtractorFake:
+	case ExtractorGemini:
+		if cfg.GeminiAPIKey == "" {
+			errs = append(errs, errors.New("GEMINI_API_KEY is required when EXTRACTOR is gemini"))
+		}
+		if !safeForKey(cfg.GeminiBaseURL) {
+			errs = append(errs, errors.New("GEMINI_BASE_URL must be an https URL, because the API key is sent to it"))
+		}
+		// Triage may use three quarters of the lease. Stopping a call at half of it leaves time
+		// to save what happened, so a slow model is reported as such.
+		if cfg.LLMTimeout > cfg.TriageLease/2 {
+			errs = append(errs, fmt.Errorf("LLM_TIMEOUT must be at most half of TRIAGE_LEASE, got %v and %v", cfg.LLMTimeout, cfg.TriageLease))
+		}
+	default:
+		errs = append(errs, fmt.Errorf("EXTRACTOR must be %s or %s, got %q", ExtractorFake, ExtractorGemini, cfg.Extractor))
 	}
 	if cfg.DatabaseURL == "" {
 		errs = append(errs, errors.New("DATABASE_URL is required"))
@@ -94,6 +137,17 @@ func LoadServer(getenv func(string) string) (Server, error) {
 		}
 	}
 	return cfg, errors.Join(errs...)
+}
+
+// safeForKey reports whether requests to the URL keep the API key private. Plain HTTP is
+// only allowed to this machine, which is where a stub server runs.
+func safeForKey(base string) bool {
+	u, err := url.Parse(base)
+	if err != nil || u.Host == "" {
+		return false
+	}
+	ip, _ := netip.ParseAddr(u.Hostname())
+	return u.Scheme == "https" || u.Scheme == "http" && ip.IsLoopback()
 }
 
 // LoadOwner reads the connection for commands that only change data as the owner.

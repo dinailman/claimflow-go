@@ -24,6 +24,8 @@ import (
 
 // Serve runs the API and the triage workers until ctx is cancelled, then gives requests
 // and triage already in progress cfg.ShutdownTimeout to finish. It closes ln.
+//
+// A nil extractor means the configured one. Tests pass their own to control its answers.
 func Serve(ctx context.Context, cfg config.Server, log *slog.Logger, ln net.Listener, extractor extraction.Extractor) error {
 	defer ln.Close()
 	db, err := pgxpool.New(ctx, cfg.DatabaseURL)
@@ -36,6 +38,11 @@ func Serve(ctx context.Context, cfg config.Server, log *slog.Logger, ln net.List
 	}
 
 	st := store.New(db)
+	if extractor == nil {
+		if extractor, err = configuredExtractor(cfg, st, log); err != nil {
+			return err
+		}
+	}
 	rules := triage.Rules{OverchargeToleranceBPS: int64(cfg.OverchargeToleranceBPS)}
 	workers := worker.NewPool(st, log, worker.Config{
 		Workers: cfg.TriageWorkers, Lease: cfg.TriageLease,
@@ -84,4 +91,21 @@ func Serve(ctx context.Context, cfg config.Server, log *slog.Logger, ln net.List
 		return err
 	}
 	return nil
+}
+
+func configuredExtractor(cfg config.Server, st *store.Store, log *slog.Logger) (extraction.Extractor, error) {
+	if cfg.Extractor != config.ExtractorGemini {
+		return extraction.Fake{}, nil
+	}
+	gemini, err := extraction.NewGemini(extraction.GeminiConfig{
+		APIKey: cfg.GeminiAPIKey, BaseURL: cfg.GeminiBaseURL, Model: cfg.GeminiModel, Timeout: cfg.LLMTimeout,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("GEMINI_MODEL: %w", err)
+	}
+	const microUSDPerCent = 10_000
+	return extraction.Metered{
+		Gemini: gemini, Store: st, Log: log,
+		DailyLimitMicroUSD: int64(cfg.LLMDailyBudgetCents) * microUSDPerCent,
+	}, nil
 }

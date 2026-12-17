@@ -9,9 +9,11 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/json"
+	"io"
 	"log/slog"
 	"net"
 	"net/http"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -30,7 +32,26 @@ type App struct {
 	// It runs by itself when the test ends.
 	Stop func()
 
-	t testing.TB
+	t    testing.TB
+	logs logBuffer
+}
+
+// Logs returns everything the service has logged so far.
+func (a *App) Logs() string {
+	a.logs.Lock()
+	defer a.logs.Unlock()
+	return a.logs.text.String()
+}
+
+type logBuffer struct {
+	sync.Mutex
+	text strings.Builder
+}
+
+func (b *logBuffer) Write(p []byte) (int, error) {
+	b.Lock()
+	defer b.Unlock()
+	return b.text.Write(p)
 }
 
 // Env overrides environment variables. {"TRIAGE_WORKERS": "0"} keeps cases pending.
@@ -53,7 +74,7 @@ func StartWithExtractor(t *testing.T, env Env, extractor extraction.Extractor) *
 // instance beside it.
 func StartOn(t *testing.T, db testdb.DB, env Env) *App {
 	t.Helper()
-	return start(t, db, env, extraction.Fake{})
+	return start(t, db, env, nil)
 }
 
 func start(t *testing.T, db testdb.DB, env Env, extractor extraction.Extractor) *App {
@@ -70,15 +91,19 @@ func start(t *testing.T, db testdb.DB, env Env, extractor extraction.Extractor) 
 	if err != nil {
 		t.Fatal(err)
 	}
+	if cfg.Extractor == config.ExtractorGemini && !strings.HasPrefix(cfg.GeminiBaseURL, "http://127.0.0.1:") {
+		t.Fatal("tests must never reach the real API; use StubGemini")
+	}
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	exited := make(chan error, 1)
-	go func() { exited <- app.Serve(ctx, cfg, slog.New(slog.NewTextHandler(t.Output(), nil)), ln, extractor) }()
-
 	a := &App{URL: "http://" + ln.Addr().String(), DB: db, t: t}
+	log := slog.New(slog.NewTextHandler(io.MultiWriter(t.Output(), &a.logs), &slog.HandlerOptions{Level: slog.LevelDebug}))
+	go func() { exited <- app.Serve(ctx, cfg, log, ln, extractor) }()
+
 	a.Stop = sync.OnceFunc(func() {
 		cancel()
 		if err := <-exited; err != nil {
