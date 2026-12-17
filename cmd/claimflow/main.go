@@ -14,6 +14,7 @@ import (
 
 	"github.com/dinailman/claimflow-go/internal/app"
 	"github.com/dinailman/claimflow-go/internal/config"
+	"github.com/dinailman/claimflow-go/internal/extraction"
 	"github.com/dinailman/claimflow-go/internal/store"
 )
 
@@ -41,7 +42,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, logs io
 		if err != nil {
 			return err
 		}
-		return app.Serve(ctx, cfg, slog.New(slog.NewJSONHandler(logs, &slog.HandlerOptions{Level: cfg.LogLevel})), ln)
+		return app.Serve(ctx, cfg, slog.New(slog.NewJSONHandler(logs, &slog.HandlerOptions{Level: cfg.LogLevel})), ln, extraction.Fake{})
 	case "migrate", "seed":
 		cfg, err := config.LoadMigration(getenv)
 		if err != nil {

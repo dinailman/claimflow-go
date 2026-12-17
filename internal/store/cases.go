@@ -31,6 +31,7 @@ type Case struct {
 	Booking              Booking               `json:"booking"`
 	RateDifferenceCents  int64                 `json:"rate_difference_cents"` // negative for an undercharge
 	RuleFlags            []triage.Flag         `json:"rule_flags"`            // empty until triaged
+	Extraction           *triage.Extraction    `json:"extraction,omitempty"`  // absent until triaged, or without a report
 	Recommendation       triage.Recommendation `json:"recommendation,omitempty"`
 	RecommendationReason string                `json:"recommendation_reason,omitempty"`
 	SubmittedAt          time.Time             `json:"submitted_at"`
@@ -56,6 +57,7 @@ const selectCase = `
 		cs.invoice_cents - b.agreed_rate_cents,
 		(SELECT coalesce(jsonb_agg(jsonb_build_object('kind', f.kind, 'detail', f.detail) ORDER BY f.kind), '[]')
 			FROM rule_flags f WHERE f.case_id = cs.id),
+		(SELECT to_jsonb(e) FROM extractions e WHERE e.case_id = cs.id),
 		coalesce(cs.recommendation, ''), coalesce(cs.recommendation_reason, ''), cs.created_at
 	FROM cases cs
 	JOIN bookings b ON b.id = cs.booking_id
@@ -66,7 +68,7 @@ func scanCase(row pgx.CollectableRow) (Case, error) {
 	err := row.Scan(&c.ID, &c.Status, &c.InvoiceNumber, &c.InvoiceCents, &c.ExceptionReport,
 		&c.Booking.Reference, &c.Booking.Carrier, &c.Booking.Origin, &c.Booking.Destination, &c.Booking.AgreedRateCents,
 		&c.Booking.PromisedDeliveryOn, &c.Booking.DeliveredOn,
-		&c.RateDifferenceCents, &c.RuleFlags,
+		&c.RateDifferenceCents, &c.RuleFlags, &c.Extraction,
 		&c.Recommendation, &c.RecommendationReason, &c.SubmittedAt)
 	return c, err
 }

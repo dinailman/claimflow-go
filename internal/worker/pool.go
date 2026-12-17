@@ -7,6 +7,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/dinailman/claimflow-go/internal/extraction"
 	"github.com/dinailman/claimflow-go/internal/store"
 	"github.com/dinailman/claimflow-go/internal/triage"
 )
@@ -21,12 +22,14 @@ type Pool struct {
 	size  int
 	rules triage.Rules
 	wake  chan struct{}
+
+	extractor extraction.Extractor
 }
 
 // NewPool returns a pool that does nothing until Run.
-func NewPool(st *store.Store, log *slog.Logger, size int, rules triage.Rules) *Pool {
+func NewPool(st *store.Store, log *slog.Logger, size int, rules triage.Rules, extractor extraction.Extractor) *Pool {
 	// One slot per worker, so a burst of submissions can wake them all.
-	return &Pool{store: st, log: log, size: size, rules: rules, wake: make(chan struct{}, size)}
+	return &Pool{store: st, log: log, size: size, rules: rules, extractor: extractor, wake: make(chan struct{}, size)}
 }
 
 // Wake tells an idle worker that a job is waiting. Call it after the job has committed.
