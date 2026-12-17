@@ -46,3 +46,37 @@ func TestRetryWithSameKeyAndContentReturnsOriginalCase(t *testing.T) {
 		t.Errorf("want one case, got %+v", cases)
 	}
 }
+
+func TestSameKeyWithDifferentContentIsRefusedAndCreatesNothing(t *testing.T) {
+	app := apptest.Start(t, nil)
+	original := apptest.CleanInvoice()
+	changed := original
+	changed.InvoiceCents++
+	app.Post("key-1", original, nil)
+
+	var refused refusal
+	status := app.Post("key-1", changed, &refused)
+
+	if status != http.StatusUnprocessableEntity || refused.Fields["Idempotency-Key"] == "" {
+		t.Errorf("want 422 naming Idempotency-Key, got %d %+v", status, refused)
+	}
+	if cases := app.Cases(); len(cases) != 1 || cases[0].InvoiceCents != original.InvoiceCents {
+		t.Errorf("want only the original case, got %+v", cases)
+	}
+}
+
+// What counts is what the request says, not how its JSON is laid out.
+func TestRetryWithReorderedAndSpacedJSONIsTheSameContent(t *testing.T) {
+	app := apptest.Start(t, nil)
+	var first, retry accepted
+	app.Post("key-1", apptest.Raw(`{"booking_reference":"BK-1001","invoice_number":"INV-1","invoice_cents":125000}`), &first)
+
+	status := app.Post("key-1", apptest.Raw(`{
+		"invoice_cents": 125000,   "invoice_number": "INV-1",
+		"booking_reference": "BK-1001", "exception_report": ""
+	}`), &retry)
+
+	if status != http.StatusAccepted || retry.ID != first.ID {
+		t.Errorf("want the original case %s, got %d %q", first.ID, status, retry.ID)
+	}
+}

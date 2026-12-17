@@ -122,12 +122,17 @@ type AuditEvent struct {
 	OccurredAt time.Time      `json:"occurred_at"`
 }
 
+// Raw is a request body sent byte for byte, instead of being encoded as JSON.
+type Raw string
+
 // Call sends a request and decodes the JSON response into out unless it is nil. It
 // returns the HTTP status, or 0 after failing the test. Safe to use from goroutines.
 func (a *App) Call(method, path string, header http.Header, body, out any) int {
 	a.t.Helper()
 	var payload bytes.Buffer
-	if body != nil {
+	if raw, ok := body.(Raw); ok {
+		payload.WriteString(string(raw))
+	} else if body != nil {
 		if err := json.NewEncoder(&payload).Encode(body); err != nil {
 			a.t.Error(err)
 			return 0
