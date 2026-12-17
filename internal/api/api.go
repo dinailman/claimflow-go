@@ -8,6 +8,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"reflect"
 
 	"github.com/dinailman/claimflow-go/internal/auth"
 	"github.com/dinailman/claimflow-go/internal/store"
@@ -77,6 +78,16 @@ func (a *API) readBody(w http.ResponseWriter, r *http.Request, into any) bool {
 	}
 	if _, tooLarge := errors.AsType[*http.MaxBytesError](err); tooLarge {
 		a.writeJSON(w, http.StatusRequestEntityTooLarge, errorBody{Error: fmt.Sprintf("the body must be at most %d bytes", maxBodyBytes)})
+		return false
+	}
+	// The JSON is fine and only a value is not, so the field is named like any other problem
+	// with the content. The name is empty if the body is not an object at all.
+	if wrong, ok := errors.AsType[*json.UnmarshalTypeError](err); ok && wrong.Field != "" {
+		problem := "must be a whole number, written in digits and within range"
+		if wrong.Type.Kind() == reflect.String {
+			problem = "must be text"
+		}
+		a.writeJSON(w, http.StatusUnprocessableEntity, errorBody{Error: "a field has the wrong type", Fields: map[string]string{wrong.Field: problem}})
 		return false
 	}
 	a.writeJSON(w, http.StatusBadRequest, errorBody{Error: "the body must be one JSON object with only the documented fields"})

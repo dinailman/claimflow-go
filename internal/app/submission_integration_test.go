@@ -170,6 +170,10 @@ func TestInvalidSubmissionsAreRefusedWithEveryProblemAtOnce(t *testing.T) {
 		{"euros", `{"booking_reference":"BK-1001","invoice_number":"A","invoice_cents":5,"currency":"EUR"}`, []string{"currency"}},
 		{"report too long", `{"booking_reference":"BK-1001","invoice_number":"A","invoice_cents":5,"exception_report":"` +
 			strings.Repeat("x", 2001) + `"}`, []string{"exception_report"}},
+		{"amount as text", `{"invoice_cents":"12"}`, []string{"invoice_cents"}},
+		{"fractional amount", `{"invoice_cents":1250.5}`, []string{"invoice_cents"}},
+		{"amount beyond any integer", `{"invoice_cents":1e30}`, []string{"invoice_cents"}},
+		{"number as text", `{"booking_reference":12}`, []string{"booking_reference"}},
 		{"several at once", `{"invoice_cents":-1,"currency":"GBP","exception_report":"` + strings.Repeat("é", 2001) + `"}`,
 			[]string{"booking_reference", "invoice_number", "invoice_cents", "currency", "exception_report"}},
 	}
@@ -187,6 +191,9 @@ func TestInvalidSubmissionsAreRefusedWithEveryProblemAtOnce(t *testing.T) {
 			for _, f := range tt.fields {
 				if refused.Fields[f] == "" {
 					t.Errorf("want a problem reported for %s, got %v", f, refused.Fields)
+				}
+				if strings.Contains(refused.Fields[f], "Go ") || strings.Contains(refused.Fields[f], "int64") {
+					t.Errorf("the explanation exposes the decoder: %v", refused.Fields)
 				}
 			}
 		})
@@ -251,8 +258,7 @@ func TestOversizedAndMalformedBodiesAreRefusedWithoutDetails(t *testing.T) {
 		{"not json", `<xml/>`, http.StatusBadRequest},
 		{"truncated", `{"booking_reference":"BK-10`, http.StatusBadRequest},
 		{"empty", ``, http.StatusBadRequest},
-		{"wrong type", `{"invoice_cents":"12"}`, http.StatusBadRequest},
-		{"fractional amount", `{"invoice_cents":12.5}`, http.StatusBadRequest},
+		{"not an object", `[1]`, http.StatusBadRequest},
 		{"unknown field", `{"invoice_centz":12}`, http.StatusBadRequest},
 		{"two objects", `{} {}`, http.StatusBadRequest},
 	}
