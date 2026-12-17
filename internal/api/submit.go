@@ -3,10 +3,24 @@ package api
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 
 	"github.com/dinailman/claimflow-go/internal/store"
 )
+
+// maxKeyLength keeps a client from storing and indexing arbitrarily large keys.
+const maxKeyLength = 255
+
+func keyProblem(key string) string {
+	switch {
+	case key == "":
+		return "is required"
+	case len(key) > maxKeyLength:
+		return fmt.Sprintf("must be at most %d bytes", maxKeyLength)
+	}
+	return ""
+}
 
 type submitRequest struct {
 	BookingReference string `json:"booking_reference"`
@@ -21,10 +35,10 @@ type submitResponse struct {
 
 func (a *API) submitCase(w http.ResponseWriter, r *http.Request) {
 	key := r.Header.Get("Idempotency-Key")
-	if key == "" {
+	if problem := keyProblem(key); problem != "" {
 		a.writeJSON(w, http.StatusBadRequest, errorBody{
-			Error:  "the request needs an Idempotency-Key header",
-			Fields: map[string]string{"Idempotency-Key": "is required"},
+			Error:  "the Idempotency-Key header is not usable",
+			Fields: map[string]string{"Idempotency-Key": problem},
 		})
 		return
 	}

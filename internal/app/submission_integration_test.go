@@ -5,6 +5,7 @@ package app_test
 import (
 	"context"
 	"net/http"
+	"strings"
 	"sync"
 	"testing"
 
@@ -136,5 +137,19 @@ func TestTwoKeysForTheSameInvoiceCreateTwoCases(t *testing.T) {
 
 	if first.ID == "" || second.ID == "" || first.ID == second.ID {
 		t.Errorf("want two cases, got %q and %q", first.ID, second.ID)
+	}
+}
+
+func TestOverlongIdempotencyKeyIsRefused(t *testing.T) {
+	app := apptest.Start(t, nil)
+
+	var refused refusal
+	status := app.Post(strings.Repeat("k", 256), apptest.CleanInvoice(), &refused)
+
+	if status != http.StatusBadRequest || refused.Fields["Idempotency-Key"] == "" {
+		t.Errorf("want 400 naming Idempotency-Key, got %d %+v", status, refused)
+	}
+	if status := app.Post(strings.Repeat("k", 255), apptest.CleanInvoice(), nil); status != http.StatusAccepted {
+		t.Errorf("want a key at the limit accepted, got %d", status)
 	}
 }
