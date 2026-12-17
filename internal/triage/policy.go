@@ -14,17 +14,17 @@ const (
 // minConfidence is the lowest confidence at which an extraction counts as evidence.
 const minConfidence = 0.7
 
+const duplicateReason = "This carrier already sent an invoice with the same number."
+
 // Recommend applies the policy table in the spec; the first match wins. Approve is
 // returned only for a case with nothing against it, and anything the policy does not
 // recognise goes to manual review. extraction is nil when there is no exception report; a
 // report without one goes to manual review.
 func Recommend(in Input, flags []Flag, extraction *Extraction) (Recommendation, string) {
-	has := func(kind FlagKind) bool {
-		return slices.ContainsFunc(flags, func(f Flag) bool { return f.Kind == kind })
-	}
+	has := func(kind FlagKind) bool { return hasFlag(flags, kind) }
 	switch {
 	case has(ExactDuplicate):
-		return Dispute, "This carrier already sent an invoice with the same number."
+		return Dispute, duplicateReason
 	case in.InvoiceCents <= 0 || in.AgreedRateCents <= 0 || in.PromisedDeliveryOn.IsZero():
 		return ManualReview, "Invoice or booking details needed for the checks are missing."
 	case slices.ContainsFunc(flags, unrecognised):
@@ -63,6 +63,10 @@ func Recommend(in Input, flags []Flag, extraction *Extraction) (Recommendation, 
 	default:
 		return ManualReview, "The evidence does not match any policy rule."
 	}
+}
+
+func hasFlag(flags []Flag, kind FlagKind) bool {
+	return slices.ContainsFunc(flags, func(f Flag) bool { return f.Kind == kind })
 }
 
 // Reliable reports whether the policy may rely on the extraction as evidence. When it may

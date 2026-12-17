@@ -46,3 +46,25 @@ func (r Rules) Assess(in Input) Result {
 	recommendation, reason := Recommend(in, flags, extraction)
 	return Result{RulesChecked: true, Flags: flags, Extraction: extraction, Recommendation: recommendation, Reason: reason}
 }
+
+// GiveUp is the result for a case whose triage failed, for a reason that reviewers will
+// read. in is what is known about the case, or nil if not even that could be loaded.
+//
+// A repeated invoice number is proof enough by itself. Any other finding could look
+// different with the evidence that is missing, so it is shown but stays a manual review.
+func (r Rules) GiveUp(in *Input, reason string) Result {
+	if in == nil {
+		return Result{Recommendation: ManualReview, Reason: reason + " The results of the rule checks are missing."}
+	}
+	evidence := *in
+	if evidence.ExceptionReport != "" {
+		evidence.ExtractionFailure = "Automatic triage failed before the report could be used."
+	}
+	result := r.Assess(evidence)
+	if hasFlag(result.Flags, ExactDuplicate) {
+		result.Recommendation, result.Reason = Dispute, duplicateReason+" "+reason
+	} else {
+		result.Recommendation, result.Reason = ManualReview, reason
+	}
+	return result
+}

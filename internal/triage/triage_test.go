@@ -3,6 +3,7 @@ package triage_test
 import (
 	"math"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 
@@ -290,6 +291,16 @@ func TestQuoteVerification(t *testing.T) {
 	}
 }
 
+func TestGivingUpWithoutEvidence(t *testing.T) {
+	got := rules.GiveUp(nil, "It failed.")
+	if got.Recommendation != "manual_review" || got.RulesChecked || len(got.Flags) != 0 || got.Extraction != nil {
+		t.Errorf("want manual review that claims no check was made, got %+v", got)
+	}
+	if want := "It failed. The results of the rule checks are missing."; got.Reason != want {
+		t.Errorf("want %q, got %q", want, got.Reason)
+	}
+}
+
 func TestMissingEvidenceGoesToManualReview(t *testing.T) {
 	missing := map[string]func(*triage.Input){
 		"everything":     func(in *triage.Input) { *in = triage.Input{} },
@@ -364,6 +375,21 @@ func TestEveryCombinationOfEvidence(t *testing.T) {
 									}
 									if got.Reason == "" {
 										t.Fatalf("no reason: %+v", in)
+									}
+
+									gaveUp := rules.GiveUp(&in, "It failed.")
+									wantGivenUp := triage.ManualReview
+									if sameNumber.ID != "" {
+										wantGivenUp = triage.Dispute
+									}
+									if gaveUp.Recommendation != wantGivenUp || !strings.HasSuffix(gaveUp.Reason, "It failed.") {
+										t.Fatalf("after giving up: want %s, got %+v for %+v", wantGivenUp, gaveUp, in)
+									}
+									if !gaveUp.RulesChecked || !reflect.DeepEqual(gaveUp.Flags, got.Flags) {
+										t.Fatalf("after giving up: want the flags %+v kept, got %+v", got.Flags, gaveUp)
+									}
+									if text != "" && (gaveUp.Extraction == nil || gaveUp.Extraction.FailureReason == "") {
+										t.Fatalf("after giving up: want the report shown as unread, got %+v", gaveUp.Extraction)
 									}
 								}
 							}

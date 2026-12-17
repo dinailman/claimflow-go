@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"slices"
 	"time"
 
 	"github.com/dinailman/claimflow-go/internal/backoff"
@@ -184,30 +183,15 @@ func (p *Pool) attempt(ctx context.Context, job store.Job) error {
 // gaveUp is the result for a case that could not be triaged. It leaves the error out,
 // because the reason is shown to reviewers.
 func (p *Pool) gaveUp(ctx context.Context, job store.Job) triage.Result {
-	result := triage.Result{
-		Recommendation: triage.ManualReview,
-		Reason: fmt.Sprintf("Automatic triage failed on attempt %d of %d.",
-			min(job.Attempt, p.cfg.MaxAttempts), p.cfg.MaxAttempts),
-	}
+	reason := fmt.Sprintf("Automatic triage failed on attempt %d of %d.",
+		min(job.Attempt, p.cfg.MaxAttempts), p.cfg.MaxAttempts)
 	// Reviewers still get the rule flags where they can be computed. One claim past the last
 	// attempt covers a job that crashed. If that fails too, the next claim saves the case
 	// without them, because nothing may keep it from its reviewer.
 	if job.Attempt <= p.cfg.MaxAttempts+1 {
 		if in, err := p.store.TriageInput(ctx, job.CaseID); err == nil {
-			if in.ExceptionReport != "" {
-				in.ExtractionFailure = "Automatic triage failed before the report could be used."
-			}
-			evidence := p.rules.Assess(in)
-			result.RulesChecked, result.Flags, result.Extraction = evidence.RulesChecked, evidence.Flags, evidence.Extraction
-			// A repeated invoice number is proof enough by itself. Any other finding could look
-			// different with the evidence that is missing, so it stays a manual review.
-			if slices.ContainsFunc(evidence.Flags, func(f triage.Flag) bool { return f.Kind == triage.ExactDuplicate }) {
-				result.Recommendation = triage.Dispute
-				result.Reason = "This carrier already sent an invoice with the same number. " + result.Reason
-			}
-			return result
+			return p.rules.GiveUp(&in, reason)
 		}
 	}
-	result.Reason += " The results of the rule checks are missing."
-	return result
+	return p.rules.GiveUp(nil, reason)
 }
