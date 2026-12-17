@@ -14,6 +14,9 @@ type Server struct {
 	DatabaseURL string
 	Port        int
 	LogLevel    slog.Level
+	// TriageWorkers is how many cases are triaged at once. With 0 the service accepts
+	// cases and leaves them pending.
+	TriageWorkers int
 }
 
 // Migration configures the migrate and seed commands.
@@ -25,17 +28,25 @@ type Migration struct {
 
 // LoadServer reports every problem at once rather than the first.
 func LoadServer(getenv func(string) string) (Server, error) {
-	cfg := Server{DatabaseURL: getenv("DATABASE_URL"), Port: 8090}
 	var errs []error
+	number := func(name string, fallback, lowest, highest int) int {
+		v := getenv(name)
+		if v == "" {
+			return fallback
+		}
+		n, err := strconv.Atoi(v)
+		if err != nil || n < lowest || n > highest {
+			errs = append(errs, fmt.Errorf("%s must be %d-%d, got %q", name, lowest, highest, v))
+		}
+		return n
+	}
+	cfg := Server{
+		DatabaseURL:   getenv("DATABASE_URL"),
+		Port:          number("PORT", 8090, 1, 65535),
+		TriageWorkers: number("TRIAGE_WORKERS", 4, 0, 32),
+	}
 	if cfg.DatabaseURL == "" {
 		errs = append(errs, errors.New("DATABASE_URL is required"))
-	}
-	if v := getenv("PORT"); v != "" {
-		p, err := strconv.Atoi(v)
-		if err != nil || p < 1 || p > 65535 {
-			errs = append(errs, fmt.Errorf("PORT must be 1-65535, got %q", v))
-		}
-		cfg.Port = p
 	}
 	if v := getenv("LOG_LEVEL"); v != "" {
 		if err := cfg.LogLevel.UnmarshalText([]byte(v)); err != nil {

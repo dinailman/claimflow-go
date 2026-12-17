@@ -1,0 +1,196 @@
+//go:build integration
+
+// Package apptest runs the real service and its workers over HTTP against a real
+// database. Tests see only what a caller would see.
+package apptest
+
+import (
+	"bytes"
+	"context"
+	"crypto/rand"
+	"encoding/json"
+	"log/slog"
+	"net"
+	"net/http"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/dinailman/claimflow-go/internal/app"
+	"github.com/dinailman/claimflow-go/internal/config"
+	"github.com/dinailman/claimflow-go/internal/testdb"
+)
+
+// App is one running instance of the service.
+type App struct {
+	URL string
+	DB  testdb.DB
+	// Stop shuts down the way a deploy does and returns once the service has exited.
+	// It runs by itself when the test ends.
+	Stop func()
+
+	t testing.TB
+}
+
+// Env overrides environment variables. {"TRIAGE_WORKERS": "0"} keeps cases pending.
+type Env map[string]string
+
+// Start runs the service on its own seeded database.
+func Start(t *testing.T, env Env) *App {
+	t.Helper()
+	return StartOn(t, testdb.New(t), env)
+}
+
+// StartOn runs the service on an existing database, to restart it or to run a second
+// instance beside it.
+func StartOn(t *testing.T, db testdb.DB, env Env) *App {
+	t.Helper()
+	cfg, err := config.LoadServer(func(key string) string {
+		if v, ok := env[key]; ok {
+			return v
+		}
+		if key == "DATABASE_URL" {
+			return db.AppURL
+		}
+		return ""
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	exited := make(chan error, 1)
+	go func() { exited <- app.Serve(ctx, cfg, slog.New(slog.NewTextHandler(t.Output(), nil)), ln) }()
+
+	a := &App{URL: "http://" + ln.Addr().String(), DB: db, t: t}
+	a.Stop = sync.OnceFunc(func() {
+		cancel()
+		if err := <-exited; err != nil {
+			t.Errorf("service: %v", err)
+		}
+	})
+	t.Cleanup(a.Stop)
+	return a
+}
+
+// Submission is the JSON body of POST /api/cases.
+type Submission struct {
+	BookingReference string `json:"booking_reference"`
+	InvoiceNumber    string `json:"invoice_number"`
+	InvoiceCents     int64  `json:"invoice_cents"`
+	ExceptionReport  string `json:"exception_report,omitempty"`
+}
+
+// CleanInvoice bills the agreed rate for a booking that was delivered on time.
+func CleanInvoice() Submission {
+	return Submission{BookingReference: "BK-1001", InvoiceNumber: "INV-1", InvoiceCents: 125000}
+}
+
+// Case is the JSON a reader of a case receives. It is declared here instead of reusing
+// the service's types so that an accidental change to the API breaks a test.
+type Case struct {
+	ID              string `json:"id"`
+	Status          string `json:"status"`
+	InvoiceNumber   string `json:"invoice_number"`
+	InvoiceCents    int64  `json:"invoice_cents"`
+	ExceptionReport string `json:"exception_report"`
+	Booking         struct {
+		Reference          string `json:"reference"`
+		Carrier            string `json:"carrier"`
+		Origin             string `json:"origin"`
+		Destination        string `json:"destination"`
+		AgreedRateCents    int64  `json:"agreed_rate_cents"`
+		PromisedDeliveryOn string `json:"promised_delivery_on"`
+		DeliveredOn        string `json:"delivered_on"`
+	} `json:"booking"`
+	Recommendation       string       `json:"recommendation"`
+	RecommendationReason string       `json:"recommendation_reason"`
+	SubmittedAt          time.Time    `json:"submitted_at"`
+	AuditHistory         []AuditEvent `json:"audit_history"`
+}
+
+// AuditEvent is one entry of a case's audit history.
+type AuditEvent struct {
+	Kind       string         `json:"kind"`
+	FromStatus string         `json:"from_status"`
+	ToStatus   string         `json:"to_status"`
+	Actor      string         `json:"actor"`
+	Detail     map[string]any `json:"detail"`
+	OccurredAt time.Time      `json:"occurred_at"`
+}
+
+// Call sends a request and decodes the JSON response into out unless it is nil. It
+// returns the HTTP status, or 0 after failing the test. Safe to use from goroutines.
+func (a *App) Call(method, path string, header http.Header, body, out any) int {
+	a.t.Helper()
+	var payload bytes.Buffer
+	if body != nil {
+		if err := json.NewEncoder(&payload).Encode(body); err != nil {
+			a.t.Error(err)
+			return 0
+		}
+	}
+	req, err := http.NewRequest(method, a.URL+path, &payload)
+	if err != nil {
+		a.t.Error(err)
+		return 0
+	}
+	if header != nil {
+		req.Header = header
+	}
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		a.t.Error(err)
+		return 0
+	}
+	defer resp.Body.Close()
+	if out != nil {
+		if err := json.NewDecoder(resp.Body).Decode(out); err != nil {
+			a.t.Errorf("%s %s returned %d with a body that is not the expected JSON: %v", method, path, resp.StatusCode, err)
+			return 0
+		}
+	}
+	return resp.StatusCode
+}
+
+// Submit posts an invoice under a new idempotency key and returns the case ID.
+func (a *App) Submit(s Submission) string {
+	a.t.Helper()
+	var accepted struct {
+		ID string `json:"id"`
+	}
+	header := http.Header{"Idempotency-Key": {rand.Text()}}
+	if status := a.Call("POST", "/api/cases", header, s, &accepted); status != http.StatusAccepted || accepted.ID == "" {
+		a.t.Errorf("submit: want 202 and a case ID, got %d and %q", status, accepted.ID)
+	}
+	return accepted.ID
+}
+
+// Case reads one case.
+func (a *App) Case(id string) Case {
+	a.t.Helper()
+	var c Case
+	if status := a.Call("GET", "/api/cases/"+id, nil, nil, &c); status != http.StatusOK {
+		a.t.Fatalf("read case %s: status %d", id, status)
+	}
+	return c
+}
+
+// WaitForTriage polls until a worker has triaged the case.
+func (a *App) WaitForTriage(id string) Case {
+	a.t.Helper()
+	deadline := time.Now().Add(15 * time.Second)
+	for {
+		c := a.Case(id)
+		if c.Status != "pending_triage" && c.Status != "triaging" {
+			return c
+		}
+		if time.Now().After(deadline) {
+			a.t.Fatalf("case %s is still %s", id, c.Status)
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+}

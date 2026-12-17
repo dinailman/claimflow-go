@@ -1,0 +1,77 @@
+// Package app wires the service together. The command and the integration tests both
+// start it here, so tests exercise the real thing.
+package app
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net"
+	"net/http"
+	"time"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/dinailman/claimflow-go/internal/api"
+	"github.com/dinailman/claimflow-go/internal/config"
+	"github.com/dinailman/claimflow-go/internal/store"
+	"github.com/dinailman/claimflow-go/internal/worker"
+)
+
+const shutdownTimeout = 20 * time.Second
+
+// Serve runs the API and the triage workers until ctx is cancelled, then lets requests
+// and triage already in progress finish. It closes ln.
+func Serve(ctx context.Context, cfg config.Server, log *slog.Logger, ln net.Listener) error {
+	defer ln.Close()
+	db, err := pgxpool.New(ctx, cfg.DatabaseURL)
+	if err != nil {
+		return fmt.Errorf("database: %w", err)
+	}
+	defer db.Close()
+	if err := db.Ping(ctx); err != nil {
+		return fmt.Errorf("database: %w", err)
+	}
+
+	st := store.New(db)
+	workers := worker.NewPool(st, log, cfg.TriageWorkers)
+	workersDone := make(chan struct{})
+	workersCtx, stopWorkers := context.WithCancel(ctx)
+	go func() {
+		defer close(workersDone)
+		workers.Run(workersCtx)
+	}()
+	// Runs before db.Close, which would otherwise pull the connection from under a worker.
+	defer func() {
+		stopWorkers()
+		<-workersDone
+	}()
+
+	srv := &http.Server{
+		Handler:           (&api.API{Store: st, Wake: workers.Wake, Log: log}).Handler(),
+		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       15 * time.Second,
+		WriteTimeout:      30 * time.Second,
+		IdleTimeout:       60 * time.Second,
+	}
+	failed := make(chan error, 1)
+	go func() { failed <- srv.Serve(ln) }()
+	log.Info("listening", "addr", ln.Addr().String())
+
+	select {
+	case err := <-failed:
+		return fmt.Errorf("http server: %w", err)
+	case <-ctx.Done():
+	}
+	log.Info("shutting down")
+	shutdownCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), shutdownTimeout)
+	defer cancel()
+	if err := srv.Shutdown(shutdownCtx); err != nil {
+		return fmt.Errorf("shutdown: %w", err)
+	}
+	if err := <-failed; !errors.Is(err, http.ErrServerClosed) {
+		return err
+	}
+	return nil
+}
