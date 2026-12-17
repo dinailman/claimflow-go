@@ -2,7 +2,7 @@
 
 A Go service that helps a shipper decide whether to pay or dispute carrier invoices. It uses an LLM without trusting it: fixed rules check the numbers, the LLM only reads free text, and a person makes every decision.
 
-**Status: in progress.** An invoice can be submitted and triaged in the background, with duplicates, overcharges and delivery problems flagged. The LLM and reviewer decisions do not exist yet.
+**Status: in progress.** An invoice can be submitted and triaged in the background, with duplicates, overcharges and delivery problems flagged. A reviewer can log in and make the final decision. The LLM does not exist yet.
 
 - [Glossary](GLOSSARY.md)
 - [Architecture decisions](docs/adr)
@@ -26,5 +26,19 @@ curl -i localhost:8090/v1/cases -H 'Idempotency-Key: my-first-submission' \
 curl localhost:8090/v1/cases/<id>
 curl localhost:8090/v1/cases      # recent cases
 ```
+
+Create a reviewer, log in and decide the case. Only an operator can create reviewers, because it needs the owner connection:
+
+```bash
+read -rs REVIEWER_PASSWORD && export REVIEWER_PASSWORD   # at least 12 characters
+docker compose run --rm -e REVIEWER_PASSWORD migrate create-reviewer ana
+
+curl -c cookies.txt localhost:8090/v1/login -d '{"username":"ana","password":"<password>"}'
+curl -b cookies.txt localhost:8090/v1/cases/<id>/decision \
+  -d '{"decision":"dispute","reason":"Agreed with the carrier by phone"}'
+curl -b cookies.txt -X POST localhost:8090/v1/logout
+```
+
+A reason is required unless the decision follows an approve or dispute recommendation.
 
 All carriers, bookings and invoices are synthetic.
