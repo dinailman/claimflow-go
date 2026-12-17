@@ -2,9 +2,7 @@ package web
 
 import (
 	"errors"
-	"math"
 	"net/http"
-	"strconv"
 	"strings"
 	"unicode"
 
@@ -43,7 +41,7 @@ func (p *Pages) logIn(w http.ResponseWriter, r *http.Request) {
 	v := loginView{Layout: p.layout(r, "Log in"), Username: r.PostFormValue("username"), Next: safeNext(r.PostFormValue("next"))}
 	_, err := p.auth.LogIn(w, r, v.Username, r.PostFormValue("password"))
 	if tooMany, ok := errors.AsType[auth.TooManyAttemptsError](err); ok {
-		w.Header().Set("Retry-After", strconv.Itoa(int(math.Ceil(tooMany.RetryAfter.Seconds()))))
+		w.Header().Set("Retry-After", tooMany.RetryAfterHeader())
 		v.Problem = "Too many login attempts. Wait a few minutes and try again."
 		p.render(w, http.StatusTooManyRequests, "login", "", v)
 		return

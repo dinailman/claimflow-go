@@ -46,7 +46,8 @@ func (r Recordings) replay(c Case, model string) (replayed, error) {
 		return replayed{}, fmt.Errorf("%s: the recording is damaged: %w", c.ID, err)
 	}
 	got.claims, got.call, err = got.recording.Replay(model, string(c.Report))
-	if err != nil && !errors.As(err, &got.failure) {
+	var isFailure bool
+	if got.failure, isFailure = errors.AsType[*extraction.Failure](err); err != nil && !isFailure {
 		return replayed{}, fmt.Errorf("%s: %w", c.ID, err)
 	}
 	return got, nil

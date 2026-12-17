@@ -114,8 +114,7 @@ func (g *Gemini) ask(ctx context.Context, report string, call *Call) (triage.Cla
 	if err != nil {
 		// Without a connection nothing was sent. Otherwise the provider may have done the
 		// work and may bill for it, so the worst case stands.
-		var op *net.OpError
-		if errors.As(err, &op) && op.Op == "dial" {
+		if op, ok := errors.AsType[*net.OpError](err); ok && op.Op == "dial" {
 			call.CostMicroUSD = 0
 		}
 		return triage.Claims{}, noAnswer(ctx)

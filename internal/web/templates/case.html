@@ -160,14 +160,14 @@
   {{if $manual}}
     <label for="reason">Reason <span class="req">(required)</span></label>
     <p class="hint" id="reason-hint">There is no approve or dispute recommendation, so say why you chose.</p>
-    <textarea id="reason" name="reason" rows="4" maxlength="2000" required aria-describedby="reason-hint{{if .Form.Problems.reason}} reason-error{{end}}" {{if .Form.Problems.reason}}aria-invalid="true"{{end}}>{{.Form.Reason}}</textarea>
+    <textarea id="reason" name="reason" rows="4" maxlength="{{maxReason}}" required aria-describedby="reason-hint{{if .Form.Problems.reason}} reason-error{{end}}" {{if .Form.Problems.reason}}aria-invalid="true"{{end}}>{{.Form.Reason}}</textarea>
     {{if .Form.Problems.reason}}<p class="error" id="reason-error" role="alert"><span aria-hidden="true">!</span> Reason {{.Form.Problems.reason}}.</p>{{end}}
   {{else}}
     <details {{if or .Form.Problems.reason .Form.Reason}}open{{end}}>
       <summary>Add a reason</summary>
       <p class="hint" id="reason-hint">Needed only if you choose against the recommendation ({{recommendation .Case.Recommendation}}).</p>
       <label for="reason" class="sr-only">Reason</label>
-      <textarea id="reason" name="reason" rows="4" maxlength="2000" aria-describedby="reason-hint{{if .Form.Problems.reason}} reason-error{{end}}" {{if .Form.Problems.reason}}aria-invalid="true"{{end}}>{{.Form.Reason}}</textarea>
+      <textarea id="reason" name="reason" rows="4" maxlength="{{maxReason}}" aria-describedby="reason-hint{{if .Form.Problems.reason}} reason-error{{end}}" {{if .Form.Problems.reason}}aria-invalid="true"{{end}}>{{.Form.Reason}}</textarea>
     </details>
     {{if .Form.Problems.reason}}<p class="error" id="reason-error" role="alert"><span aria-hidden="true">!</span> Reason {{.Form.Problems.reason}}.</p>{{end}}
   {{end}}

@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/dinailman/claimflow-go/internal/triage"
 )
@@ -76,9 +75,9 @@ func scanCase(row pgx.CollectableRow) (Case, error) {
 
 // Case reads one case with its audit history. It returns ErrUnknownCase if there is none.
 func (s *Store) Case(ctx context.Context, id string) (Case, error) {
-	var uuid pgtype.UUID
-	if err := uuid.Scan(id); err != nil {
-		return Case{}, ErrUnknownCase
+	uuid, err := parseCaseID(id)
+	if err != nil {
+		return Case{}, err
 	}
 	rows, err := s.db.Query(ctx, selectCase+` WHERE cs.id = $1`, uuid)
 	if err != nil {
@@ -96,9 +95,12 @@ func (s *Store) Case(ctx context.Context, id string) (Case, error) {
 	return c, err
 }
 
-// RecentCases lists up to limit cases, newest first.
-func (s *Store) RecentCases(ctx context.Context, limit int) ([]Case, error) {
-	rows, err := s.db.Query(ctx, selectCase+` ORDER BY cs.seq DESC LIMIT $1`, limit)
+// recentCases is how many cases a list shows.
+const recentCases = 50
+
+// RecentCases lists the latest cases, newest first.
+func (s *Store) RecentCases(ctx context.Context) ([]Case, error) {
+	rows, err := s.db.Query(ctx, selectCase+` ORDER BY cs.seq DESC LIMIT $1`, recentCases)
 	if err != nil {
 		return nil, fmt.Errorf("list cases: %w", err)
 	}

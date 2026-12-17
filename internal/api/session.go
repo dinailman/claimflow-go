@@ -2,9 +2,7 @@ package api
 
 import (
 	"errors"
-	"math"
 	"net/http"
-	"strconv"
 
 	"github.com/dinailman/claimflow-go/internal/auth"
 )
@@ -29,7 +27,7 @@ func (a *API) logIn(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if tooMany, ok := errors.AsType[auth.TooManyAttemptsError](err); ok {
-		w.Header().Set("Retry-After", strconv.Itoa(int(math.Ceil(tooMany.RetryAfter.Seconds()))))
+		w.Header().Set("Retry-After", tooMany.RetryAfterHeader())
 		a.writeJSON(w, http.StatusTooManyRequests, errorBody{Error: err.Error()})
 		return
 	}

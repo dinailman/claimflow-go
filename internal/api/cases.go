@@ -7,14 +7,12 @@ import (
 	"github.com/dinailman/claimflow-go/internal/store"
 )
 
-const recentCases = 50
-
 type listResponse struct {
 	Cases []store.Case `json:"cases"`
 }
 
 func (a *API) listCases(w http.ResponseWriter, r *http.Request) {
-	cases, err := a.Store.RecentCases(r.Context(), recentCases)
+	cases, err := a.Store.RecentCases(r.Context())
 	if err != nil {
 		a.internalError(w, r, err)
 		return

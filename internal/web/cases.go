@@ -12,8 +12,6 @@ import (
 	"github.com/dinailman/claimflow-go/internal/triage"
 )
 
-const recentCases = 50
-
 type listView struct {
 	Layout
 	Cases []store.Case
@@ -23,7 +21,7 @@ type listView struct {
 }
 
 func (p *Pages) listView(r *http.Request) (listView, error) {
-	cases, err := p.store.RecentCases(r.Context(), recentCases)
+	cases, err := p.store.RecentCases(r.Context())
 	if err != nil {
 		return listView{}, err
 	}
@@ -195,7 +193,7 @@ func (p *Pages) decide(w http.ResponseWriter, r *http.Request) {
 		status = http.StatusUnprocessableEntity
 		form.Problems[invalid.Field] = invalid.Problem
 	default:
-		p.log.Error("decide case", "case", id, "error", err)
+		p.log.Error("decide case", "case_id", id, "error", err)
 		status = http.StatusInternalServerError
 		form.Notice = "Something went wrong on our side and nothing was saved. Try again in a moment."
 	}

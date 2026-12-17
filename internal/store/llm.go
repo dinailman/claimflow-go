@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgtype"
 )
 
 // LLMCall is one request to a model about a case.
@@ -26,9 +25,9 @@ type LLMCall struct {
 // LLMCalls lists a case's model requests in the order they were made. It is empty for a
 // case without a report and for one read by the fake extractor.
 func (s *Store) LLMCalls(ctx context.Context, caseID string) ([]LLMCall, error) {
-	var id pgtype.UUID
-	if err := id.Scan(caseID); err != nil {
-		return nil, ErrUnknownCase
+	id, err := parseCaseID(caseID)
+	if err != nil {
+		return nil, err
 	}
 	rows, err := s.db.Query(ctx, `
 		SELECT attempt, provider, model, outcome, input_tokens, output_tokens, cost_microusd, latency_ms, created_at

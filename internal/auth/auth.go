@@ -8,8 +8,10 @@ import (
 	"crypto/sha256"
 	"errors"
 	"fmt"
+	"math"
 	"net/http"
 	"regexp"
+	"strconv"
 	"time"
 
 	"github.com/dinailman/claimflow-go/internal/password"
@@ -57,6 +59,12 @@ func CreateReviewer(ctx context.Context, ownerURL, username, plain string) error
 type TooManyAttemptsError struct{ RetryAfter time.Duration }
 
 func (e TooManyAttemptsError) Error() string { return "too many login attempts; try again later" }
+
+// RetryAfterHeader is the wait as a Retry-After header gives it: whole seconds, rounded up
+// so that a client that waits that long is let in.
+func (e TooManyAttemptsError) RetryAfterHeader() string {
+	return strconv.Itoa(int(math.Ceil(e.RetryAfter.Seconds())))
+}
 
 // Auth manages sessions.
 type Auth struct {

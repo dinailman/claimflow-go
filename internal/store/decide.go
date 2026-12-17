@@ -8,7 +8,6 @@ import (
 	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/dinailman/claimflow-go/internal/triage"
 )
@@ -44,9 +43,9 @@ func (e InvalidDecisionError) Error() string { return e.Field + ": " + e.Problem
 // It returns ErrUnknownCase, ErrNotTriaged, ErrAlreadyDecided or an InvalidDecisionError
 // if the case cannot be decided this way.
 func (s *Store) Decide(ctx context.Context, caseID string, by Reviewer, decision Decision, reason string) (Status, error) {
-	var id pgtype.UUID
-	if err := id.Scan(caseID); err != nil {
-		return "", ErrUnknownCase
+	id, err := parseCaseID(caseID)
+	if err != nil {
+		return "", err
 	}
 	var final Status
 	switch decision {
@@ -68,7 +67,7 @@ func (s *Store) Decide(ctx context.Context, caseID string, by Reviewer, decision
 		return "", InvalidDecisionError{"reason", "contains characters that cannot be stored"}
 	}
 
-	err := pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
+	err = pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
 		var status Status
 		var recommendation triage.Recommendation
 		// The lock makes a simultaneous decision wait here and then see this one.

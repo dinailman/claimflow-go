@@ -66,8 +66,7 @@ func (f *Failure) err() error {
 
 // FailureReason explains an extractor's error to a reviewer in fixed words.
 func FailureReason(err error) string {
-	var f *Failure
-	if errors.As(err, &f) {
+	if f, ok := errors.AsType[*Failure](err); ok {
 		return failures[f.outcome].reason
 	}
 	return "The extractor returned an error."
@@ -75,8 +74,7 @@ func FailureReason(err error) string {
 
 // RetryAfter is how long the provider asked to wait before the next attempt, or 0.
 func RetryAfter(err error) time.Duration {
-	var f *Failure
-	if errors.As(err, &f) {
+	if f, ok := errors.AsType[*Failure](err); ok {
 		return f.retryAfter
 	}
 	return 0
@@ -85,6 +83,6 @@ func RetryAfter(err error) time.Duration {
 // IsRateLimited reports whether the provider refused a call only because of its limits,
 // which says nothing about the report or the model.
 func IsRateLimited(err error) bool {
-	var f *Failure
-	return errors.As(err, &f) && f.outcome == rateLimited
+	f, ok := errors.AsType[*Failure](err)
+	return ok && f.outcome == rateLimited
 }

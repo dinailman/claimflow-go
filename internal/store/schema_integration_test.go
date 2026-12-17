@@ -22,8 +22,7 @@ const (
 
 func wantCode(t *testing.T, err error, code string) {
 	t.Helper()
-	var pgErr *pgconn.PgError
-	if !errors.As(err, &pgErr) || pgErr.Code != code {
+	if pgErr, ok := errors.AsType[*pgconn.PgError](err); !ok || pgErr.Code != code {
 		t.Fatalf("want SQLSTATE %s, got %v", code, err)
 	}
 }

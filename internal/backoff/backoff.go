@@ -32,6 +32,6 @@ func Permanent(err error) error { return permanentError{err} }
 
 // IsPermanent reports whether err, or an error it wraps, was marked with Permanent.
 func IsPermanent(err error) bool {
-	var p permanentError
-	return errors.As(err, &p)
+	_, ok := errors.AsType[permanentError](err)
+	return ok
 }

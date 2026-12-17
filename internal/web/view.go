@@ -26,6 +26,7 @@ var funcs = template.FuncMap{
 	"actor":          actorLabel,
 	"difference":     difference,
 	"outcome":        outcomeLabel,
+	"maxReason":      func() int { return store.MaxReasonLength },
 }
 
 // dollars formats integer cents without going through floating point.
