@@ -73,11 +73,11 @@ func TestSameKeyWithDifferentContentIsRefusedAndCreatesNothing(t *testing.T) {
 func TestRetryWithReorderedAndSpacedJSONIsTheSameContent(t *testing.T) {
 	app := apptest.Start(t, nil)
 	var first, retry accepted
-	app.Post("key-1", apptest.Raw(`{"booking_reference":"BK-1001","invoice_number":"INV-1","invoice_cents":125000}`), &first)
+	app.Post("key-1", apptest.Raw(`{"booking_reference":"BK-1001","invoice_number":"INV-1","invoice_cents":125000,"currency":"USD"}`), &first)
 
 	status := app.Post("key-1", apptest.Raw(`{
 		"invoice_cents": 125000,   "invoice_number": "INV-1",
-		"booking_reference": "BK-1001", "exception_report": ""
+		"booking_reference": "BK-1001", "currency": "USD", "exception_report": ""
 	}`), &retry)
 
 	if status != http.StatusAccepted || retry.ID != first.ID {
@@ -162,13 +162,14 @@ func TestInvalidSubmissionsAreRefusedWithEveryProblemAtOnce(t *testing.T) {
 		body   string
 		fields []string
 	}{
-		{"nothing", `{}`, []string{"booking_reference", "invoice_number", "invoice_cents"}},
-		{"blank text", `{"booking_reference":" ","invoice_number":"\t","invoice_cents":1}`, []string{"booking_reference", "invoice_number"}},
-		{"zero amount", `{"booking_reference":"BK-1001","invoice_number":"A","invoice_cents":0}`, []string{"invoice_cents"}},
-		{"negative amount", `{"booking_reference":"BK-1001","invoice_number":"A","invoice_cents":-5}`, []string{"invoice_cents"}},
-		{"huge amount", `{"booking_reference":"BK-1001","invoice_number":"A","invoice_cents":9000000000000000000}`, []string{"invoice_cents"}},
+		{"nothing", `{}`, []string{"booking_reference", "invoice_number", "invoice_cents", "currency"}},
+		{"no currency", `{"booking_reference":"BK-1001","invoice_number":"A","invoice_cents":5}`, []string{"currency"}},
+		{"blank text", `{"booking_reference":" ","invoice_number":"\t","invoice_cents":1,"currency":"USD"}`, []string{"booking_reference", "invoice_number"}},
+		{"zero amount", `{"booking_reference":"BK-1001","invoice_number":"A","invoice_cents":0,"currency":"USD"}`, []string{"invoice_cents"}},
+		{"negative amount", `{"booking_reference":"BK-1001","invoice_number":"A","invoice_cents":-5,"currency":"USD"}`, []string{"invoice_cents"}},
+		{"huge amount", `{"booking_reference":"BK-1001","invoice_number":"A","invoice_cents":9000000000000000000,"currency":"USD"}`, []string{"invoice_cents"}},
 		{"euros", `{"booking_reference":"BK-1001","invoice_number":"A","invoice_cents":5,"currency":"EUR"}`, []string{"currency"}},
-		{"report too long", `{"booking_reference":"BK-1001","invoice_number":"A","invoice_cents":5,"exception_report":"` +
+		{"report too long", `{"booking_reference":"BK-1001","invoice_number":"A","invoice_cents":5,"currency":"USD","exception_report":"` +
 			strings.Repeat("x", 2001) + `"}`, []string{"exception_report"}},
 		{"amount as text", `{"invoice_cents":"12"}`, []string{"invoice_cents"}},
 		{"fractional amount", `{"invoice_cents":1250.5}`, []string{"invoice_cents"}},
@@ -287,7 +288,7 @@ func TestOversizedAndMalformedBodiesAreRefusedWithoutDetails(t *testing.T) {
 func TestTextTheDatabaseCannotStoreIsRefused(t *testing.T) {
 	app := apptest.Start(t, nil)
 	for _, field := range []string{"booking_reference", "invoice_number", "exception_report"} {
-		body := map[string]any{"booking_reference": "BK-1001", "invoice_number": "INV-1", "invoice_cents": 125000}
+		body := map[string]any{"booking_reference": "BK-1001", "invoice_number": "INV-1", "invoice_cents": 125000, "currency": "USD"}
 		body[field] = "a\x00b"
 		var refused struct{ Fields map[string]string }
 		if status := app.Post("nul-"+field, body, &refused); status != http.StatusUnprocessableEntity || refused.Fields[field] == "" {

@@ -6,6 +6,7 @@ package apptest
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"crypto/rand"
 	"encoding/json"
@@ -116,12 +117,13 @@ type Submission struct {
 	BookingReference string `json:"booking_reference"`
 	InvoiceNumber    string `json:"invoice_number"`
 	InvoiceCents     int64  `json:"invoice_cents"`
+	Currency         string `json:"currency"`
 	ExceptionReport  string `json:"exception_report,omitempty"`
 }
 
 // CleanInvoice bills the agreed rate for a booking that was delivered on time.
 func CleanInvoice() Submission {
-	return Submission{BookingReference: "BK-1001", InvoiceNumber: "INV-1", InvoiceCents: 125000}
+	return Submission{BookingReference: "BK-1001", InvoiceNumber: "INV-1", InvoiceCents: 125000, Currency: "USD"}
 }
 
 // Case is the JSON a reader of a case receives. It is declared here instead of reusing
@@ -226,9 +228,11 @@ func (a *App) Post(key string, body, out any) int {
 	return a.Call("POST", "/v1/cases", header, body, out)
 }
 
-// Submit posts an invoice under a new idempotency key and returns the case ID.
+// Submit posts an invoice under a new idempotency key and returns the case ID. The
+// currency is USD unless the test says otherwise.
 func (a *App) Submit(s Submission) string {
 	a.t.Helper()
+	s.Currency = cmp.Or(s.Currency, "USD")
 	var accepted struct {
 		ID string `json:"id"`
 	}

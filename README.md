@@ -18,11 +18,12 @@ make test-integration  # starts PostgreSQL in Docker
 ```
 
 Submit an invoice, then read the case it creates. Resending with the same
-`Idempotency-Key` returns the same case; sending different content under it is refused.
+`Idempotency-Key` returns the same case; sending different content under it is refused. Every field here is required, and
+USD is the only currency accepted.
 
 ```bash
 curl -i localhost:8090/v1/cases -H 'Idempotency-Key: my-first-submission' \
-  -d '{"booking_reference":"BK-1001","invoice_number":"INV-1","invoice_cents":125000}'
+  -d '{"booking_reference":"BK-1001","invoice_number":"INV-1","invoice_cents":125000,"currency":"USD"}'
 curl localhost:8090/v1/cases/<id>
 curl localhost:8090/v1/cases      # recent cases
 ```

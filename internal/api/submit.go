@@ -30,7 +30,7 @@ type submitRequest struct {
 	BookingReference *string `json:"booking_reference"`
 	InvoiceNumber    *string `json:"invoice_number"`
 	InvoiceCents     *int64  `json:"invoice_cents"`
-	Currency         *string `json:"currency"` // optional; only USD is accepted
+	Currency         *string `json:"currency"`
 	ExceptionReport  *string `json:"exception_report"`
 }
 
@@ -125,7 +125,11 @@ func (a *API) validate(req submitRequest) (store.Submission, map[string]string) 
 	default:
 		sub.InvoiceCents = *req.InvoiceCents
 	}
-	if req.Currency != nil && *req.Currency != "USD" {
+	// Never assumed: an amount in another currency must not be compared with a USD rate.
+	switch {
+	case req.Currency == nil:
+		problems["currency"] = "is required"
+	case *req.Currency != "USD":
 		problems["currency"] = "must be USD, the only currency accepted"
 	}
 	if req.ExceptionReport != nil {
