@@ -21,7 +21,6 @@ import (
 
 	"github.com/dinailman/claimflow-go/internal/app"
 	"github.com/dinailman/claimflow-go/internal/config"
-	"github.com/dinailman/claimflow-go/internal/extraction"
 	"github.com/dinailman/claimflow-go/internal/testdb"
 )
 
@@ -61,21 +60,9 @@ func Start(t *testing.T, env Env) *App {
 	return StartOn(t, testdb.New(t), env)
 }
 
-// StartWithExtractor runs the service on its own seeded database with a stand-in for the
-// model, for tests that need a certain answer, failure or delay from it.
-func StartWithExtractor(t *testing.T, env Env, extractor extraction.Extractor) *App {
-	t.Helper()
-	return start(t, testdb.New(t), env, extractor)
-}
-
 // StartOn runs the service on an existing database, to restart it or to run a second
 // instance beside it.
 func StartOn(t *testing.T, db testdb.DB, env Env) *App {
-	t.Helper()
-	return start(t, db, env, nil)
-}
-
-func start(t *testing.T, db testdb.DB, env Env, extractor extraction.Extractor) *App {
 	t.Helper()
 	cfg, err := config.LoadServer(func(key string) string {
 		if v, ok := env[key]; ok {
@@ -100,7 +87,7 @@ func start(t *testing.T, db testdb.DB, env Env, extractor extraction.Extractor) 
 	exited := make(chan error, 1)
 	a := &App{URL: "http://" + ln.Addr().String(), DB: db, t: t}
 	log := slog.New(slog.NewTextHandler(io.MultiWriter(t.Output(), &a.logs), &slog.HandlerOptions{Level: slog.LevelDebug}))
-	go func() { exited <- app.Serve(ctx, cfg, log, ln, extractor) }()
+	go func() { exited <- app.Serve(ctx, cfg, log, ln) }()
 
 	a.Stop = sync.OnceFunc(func() {
 		cancel()

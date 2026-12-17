@@ -435,7 +435,7 @@ func TestServiceRefusesAModelWithoutAPrice(t *testing.T) {
 	}
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 	defer cancel()
-	err = app.Serve(ctx, cfg, slog.New(slog.NewTextHandler(io.Discard, nil)), ln, nil)
+	err = app.Serve(ctx, cfg, slog.New(slog.NewTextHandler(io.Discard, nil)), ln)
 	if err == nil || !strings.Contains(err.Error(), "gemini-unknown") || strings.Contains(err.Error(), apptest.GeminiKey) {
 		t.Errorf("want a refusal that names the model, got %v", err)
 	}

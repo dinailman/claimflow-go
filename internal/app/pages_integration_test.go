@@ -3,9 +3,7 @@
 package app_test
 
 import (
-	"context"
 	"encoding/json"
-	"errors"
 	"io"
 	"net/http"
 	"net/url"
@@ -15,7 +13,6 @@ import (
 	"testing"
 
 	"github.com/dinailman/claimflow-go/internal/apptest"
-	"github.com/dinailman/claimflow-go/internal/triage"
 )
 
 // page is a response from the pages, which are read as a browser would.
@@ -198,8 +195,7 @@ func TestReportAndQuoteAreShownAsPlainText(t *testing.T) {
 }
 
 func TestVerifiedQuoteIsMarkedAsWrittenInTheReport(t *testing.T) {
-	model := answer("damage", "two pallets were crushed", 0.95)
-	app := apptest.StartWithExtractor(t, nil, model)
+	app, _ := startWithModel(t, nil, answer("damage", "two pallets were crushed", 0.95))
 	id := app.Submit(apptest.Submission{BookingReference: "BK-1001", InvoiceNumber: "INV-Q", InvoiceCents: 125000,
 		ExceptionReport: "Driver says TWO   Pallets\nwere Crushed at the dock."})
 	app.WaitForTriage(id)
@@ -211,8 +207,7 @@ func TestVerifiedQuoteIsMarkedAsWrittenInTheReport(t *testing.T) {
 }
 
 func TestUnverifiedQuoteIsMarkedAsNotFoundAndNothingIsHighlighted(t *testing.T) {
-	model := answer("damage", "the crate was destroyed", 0.99)
-	app := apptest.StartWithExtractor(t, nil, model)
+	app, _ := startWithModel(t, nil, answer("damage", "the crate was destroyed", 0.99))
 	id := app.Submit(apptest.Submission{BookingReference: "BK-1001", InvoiceNumber: "INV-U", InvoiceCents: 125000, ExceptionReport: "Box dented."})
 	app.WaitForTriage(id)
 
@@ -223,9 +218,7 @@ func TestUnverifiedQuoteIsMarkedAsNotFoundAndNothingIsHighlighted(t *testing.T) 
 }
 
 func TestFailedExtractionIsShownAsFailedNotAsZeroConfidence(t *testing.T) {
-	app := apptest.StartWithExtractor(t, apptest.Env{"TRIAGE_RETRY_DELAY": "10ms"}, extractorFunc(func(context.Context, string) (triage.Claims, error) {
-		return triage.Claims{}, errors.New("model unavailable")
-	}))
+	app, _ := startWithModel(t, nil, apptest.GeminiBody(http.StatusServiceUnavailable, `{}`))
 	id := app.Submit(apptest.Submission{BookingReference: "BK-1001", InvoiceNumber: "INV-F", InvoiceCents: 125000, ExceptionReport: "Box dented."})
 	app.WaitForTriage(id)
 

@@ -3,32 +3,31 @@
 package app_test
 
 import (
-	"context"
-	"errors"
-	"math"
+	"encoding/json"
+	"net/http"
 	"strings"
-	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/jackc/pgx/v5"
 
 	"github.com/dinailman/claimflow-go/internal/apptest"
-	"github.com/dinailman/claimflow-go/internal/extraction"
-	"github.com/dinailman/claimflow-go/internal/triage"
 )
 
-// extractorFunc stands in for the model.
-type extractorFunc func(ctx context.Context, report string) (triage.Claims, error)
-
-func (f extractorFunc) Extract(ctx context.Context, r extraction.Request) (triage.Claims, error) {
-	return f(ctx, r.Report)
+// answer is the model's reply with these claims.
+func answer(category, quote string, confidence float64) apptest.GeminiReply {
+	claims, err := json.Marshal(map[string]any{"category": category, "quoted_clause": quote, "confidence": confidence})
+	if err != nil {
+		panic(err)
+	}
+	return apptest.GeminiSays(string(claims))
 }
 
-func answer(category, quote string, confidence float64) extractorFunc {
-	return func(context.Context, string) (triage.Claims, error) {
-		return triage.Claims{Category: category, QuotedClause: quote, Confidence: confidence}, nil
-	}
+// startWithModel runs the service with the stub model giving these replies.
+func startWithModel(t *testing.T, env apptest.Env, replies ...apptest.GeminiReply) (*apptest.App, *apptest.GeminiStub) {
+	t.Helper()
+	gemini := apptest.StubGemini(t, replies...)
+	return apptest.Start(t, gemini.Env(env)), gemini
 }
 
 func invoiceWithReport(report string) apptest.Submission {
@@ -67,7 +66,7 @@ func TestFakeExtractorReadsEachKindOfReport(t *testing.T) {
 func TestUnverifiedQuoteIsShownButNotTrusted(t *testing.T) {
 	for name, quote := range map[string]string{"invented": "ten pallets lost", "part of a word": "age", "empty": ""} {
 		t.Run(name, func(t *testing.T) {
-			app := apptest.StartWithExtractor(t, nil, answer("damage", quote, 0.95))
+			app, _ := startWithModel(t, nil, answer("damage", quote, 0.95))
 			c := app.WaitForTriage(app.Submit(invoiceWithReport("The damage is severe.")))
 			want := apptest.Extraction{Category: "damage", QuotedClause: quote, Confidence: 0.95}
 			if c.Extraction == nil || *c.Extraction != want || c.Recommendation != "manual_review" {
@@ -78,18 +77,25 @@ func TestUnverifiedQuoteIsShownButNotTrusted(t *testing.T) {
 }
 
 func TestFailedExtractionReachesTheReviewerWithTheRuleFlags(t *testing.T) {
-	const internalDetail = "provider host 10.0.0.1 refused"
-	for name, extractor := range map[string]extractorFunc{
-		"extractor error": func(context.Context, string) (triage.Claims, error) {
-			return triage.Claims{}, errors.New(internalDetail)
-		},
-		"unknown category":    answer("theft", "crushed", 0.9),
-		"confidence over 1":   answer("damage", "crushed", 1.5),
-		"NaN confidence":      answer("damage", "crushed", math.NaN()),
-		"quote with NUL byte": answer("damage", "crushed\x00", 0.9),
+	// The error that the service cannot explain comes from the database, whose message
+	// names the table. A NaN confidence cannot be sent in JSON; the triage tests cover it.
+	const internalDetail = "llm_budget_days"
+	for name, tt := range map[string]struct {
+		reply      apptest.GeminiReply
+		noDatabase bool
+	}{
+		"extractor error":     {answer("damage", "crushed", 0.9), true},
+		"unknown category":    {answer("theft", "crushed", 0.9), false},
+		"confidence over 1":   {answer("damage", "crushed", 1.5), false},
+		"quote with NUL byte": {answer("damage", "crushed\x00", 0.9), false},
 	} {
 		t.Run(name, func(t *testing.T) {
-			app := apptest.StartWithExtractor(t, apptest.Env{"TRIAGE_RETRY_DELAY": "10ms"}, extractor)
+			app, _ := startWithModel(t, nil, tt.reply)
+			if tt.noDatabase {
+				if _, err := app.DB.Owner.Exec(t.Context(), `REVOKE ALL ON llm_budget_days FROM claimflow_app`); err != nil {
+					t.Fatal(err)
+				}
+			}
 			invoice := invoiceWithReport("Two pallets arrived crushed.")
 			invoice.InvoiceCents = 200000
 			c := app.WaitForTriage(app.Submit(invoice))
@@ -111,14 +117,10 @@ func TestFailedExtractionReachesTheReviewerWithTheRuleFlags(t *testing.T) {
 }
 
 func TestExtractorIsNotCalledWithoutReport(t *testing.T) {
-	var calls atomic.Int32
-	app := apptest.StartWithExtractor(t, nil, extractorFunc(func(context.Context, string) (triage.Claims, error) {
-		calls.Add(1)
-		return triage.Claims{}, nil
-	}))
+	app, gemini := startWithModel(t, nil, answer("damage", "crushed", 0.9))
 	c := app.WaitForTriage(app.Submit(apptest.CleanInvoice()))
-	if calls.Load() != 0 || c.Extraction != nil || c.Recommendation != "approve" {
-		t.Errorf("want approval without an extraction, got %d calls and %+v", calls.Load(), c)
+	if calls := len(gemini.Requests()); calls != 0 || c.Extraction != nil || c.Recommendation != "approve" {
+		t.Errorf("want approval without an extraction, got %d calls and %+v", calls, c)
 	}
 }
 
@@ -127,15 +129,10 @@ func TestExtractorIsNotCalledWithoutReport(t *testing.T) {
 func TestExtractorRunsOutsideAnyTransaction(t *testing.T) {
 	called, release := make(chan struct{}), make(chan struct{})
 	// One worker, so no other one can be in a transaction of its own.
-	app := apptest.StartWithExtractor(t, apptest.Env{"TRIAGE_WORKERS": "1"},
-		extractorFunc(func(ctx context.Context, _ string) (triage.Claims, error) {
-			close(called)
-			select {
-			case <-release:
-			case <-ctx.Done():
-			}
-			return triage.Claims{Category: "damage", QuotedClause: "crushed", Confidence: 0.9}, nil
-		}))
+	app, _ := startWithModel(t, apptest.Env{"TRIAGE_WORKERS": "1"}, func(w http.ResponseWriter, r *http.Request) {
+		close(called)
+		apptest.GeminiWaits(release, answer("damage", "crushed", 0.9))(w, r)
+	})
 	id := app.Submit(invoiceWithReport("Two pallets arrived crushed."))
 	select {
 	case <-called:
