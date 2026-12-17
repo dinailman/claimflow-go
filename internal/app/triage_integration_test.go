@@ -26,3 +26,30 @@ func TestCleanInvoiceIsRecommendedForApproval(t *testing.T) {
 		t.Errorf("unexpected booking: %+v", b)
 	}
 }
+
+func TestAuditHistoryShowsEachStatusChange(t *testing.T) {
+	app := apptest.Start(t, nil)
+
+	c := app.WaitForTriage(app.Submit(apptest.CleanInvoice()))
+
+	want := []struct{ kind, from, to, actor string }{
+		{"submitted", "", "pending_triage", "api"},
+		{"triage_started", "pending_triage", "triaging", "worker"},
+		{"triage_completed", "triaging", "awaiting_decision", "worker"},
+	}
+	if len(c.AuditHistory) != len(want) {
+		t.Fatalf("want %d events, got %+v", len(want), c.AuditHistory)
+	}
+	for i, w := range want {
+		e := c.AuditHistory[i]
+		if e.Kind != w.kind || e.FromStatus != w.from || e.ToStatus != w.to || e.Actor != w.actor {
+			t.Errorf("event %d: want %+v, got %+v", i, w, e)
+		}
+		if e.OccurredAt.IsZero() || (i > 0 && e.OccurredAt.Before(c.AuditHistory[i-1].OccurredAt)) {
+			t.Errorf("event %d: time %v is missing or out of order", i, e.OccurredAt)
+		}
+	}
+	if d := c.AuditHistory[2].Detail; d["recommendation"] != "approve" || d["reason"] != c.RecommendationReason {
+		t.Errorf("want the recommendation and its reason in the history, got %v", d)
+	}
+}

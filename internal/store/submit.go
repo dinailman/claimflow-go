@@ -39,7 +39,7 @@ func (s *Store) Submit(ctx context.Context, sub Submission) (caseID string, err 
 		if _, err := tx.Exec(ctx, `INSERT INTO jobs (case_id) VALUES ($1)`, caseID); err != nil {
 			return fmt.Errorf("queue job: %w", err)
 		}
-		return nil
+		return recordEvent(ctx, tx, caseID, AuditEvent{Kind: "submitted", ToStatus: PendingTriage, Actor: "api"})
 	})
 	return caseID, err
 }

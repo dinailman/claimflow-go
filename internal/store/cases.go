@@ -30,6 +30,7 @@ type Case struct {
 	Recommendation       triage.Recommendation `json:"recommendation,omitempty"`
 	RecommendationReason string                `json:"recommendation_reason,omitempty"`
 	SubmittedAt          time.Time             `json:"submitted_at"`
+	AuditHistory         []AuditEvent          `json:"audit_history,omitempty"` // only when reading one case
 }
 
 // Booking is what the shipper agreed with the carrier. Dates are YYYY-MM-DD.
@@ -62,7 +63,7 @@ func scanCase(row pgx.CollectableRow) (Case, error) {
 	return c, err
 }
 
-// Case reads one case.
+// Case reads one case with its audit history.
 func (s *Store) Case(ctx context.Context, id string) (Case, error) {
 	rows, err := s.db.Query(ctx, selectCase+` WHERE cs.id = $1`, id)
 	if err != nil {
@@ -72,5 +73,7 @@ func (s *Store) Case(ctx context.Context, id string) (Case, error) {
 	if err != nil {
 		return Case{}, fmt.Errorf("read case: %w", err)
 	}
-	return c, nil
+	// Read after the case, so the history is never behind the status shown with it.
+	c.AuditHistory, err = s.auditHistory(ctx, c.ID)
+	return c, err
 }

@@ -37,8 +37,12 @@ func (s *Store) ClaimJob(ctx context.Context, lease time.Duration) (job Job, ok 
 			return err
 		}
 		ok = true
-		_, err = tx.Exec(ctx, `UPDATE cases SET status = $2, updated_at = now() WHERE id = $1`, job.CaseID, Triaging)
-		return err
+		if _, err := tx.Exec(ctx, `UPDATE cases SET status = $2, updated_at = now() WHERE id = $1`, job.CaseID, Triaging); err != nil {
+			return err
+		}
+		return recordEvent(ctx, tx, job.CaseID, AuditEvent{
+			Kind: "triage_started", FromStatus: PendingTriage, ToStatus: Triaging, Actor: "worker",
+		})
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Job{}, false, nil

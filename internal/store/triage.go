@@ -33,6 +33,9 @@ func (s *Store) SaveTriage(ctx context.Context, job Job, result triage.Result) e
 		if err != nil {
 			return fmt.Errorf("save recommendation: %w", err)
 		}
-		return nil
+		return recordEvent(ctx, tx, job.CaseID, AuditEvent{
+			Kind: "triage_completed", FromStatus: Triaging, ToStatus: AwaitingDecision, Actor: "worker",
+			Detail: map[string]any{"recommendation": result.Recommendation, "reason": result.Reason},
+		})
 	})
 }
