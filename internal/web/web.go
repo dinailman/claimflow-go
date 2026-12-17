@@ -94,8 +94,13 @@ func (p *Pages) render(w http.ResponseWriter, status int, page, fragment string,
 	_, _ = buf.WriteTo(w)
 }
 
-// problem shows an error page with a way back.
+// problem shows an error page with a way back. An update of part of a page gets only the
+// status and a line of text, because the browser keeps what it already shows.
 func (p *Pages) problem(w http.ResponseWriter, r *http.Request, status int, title, message string) {
+	if isHTMX(r) {
+		http.Error(w, message, status)
+		return
+	}
 	p.render(w, status, "error", "", struct {
 		Layout
 		Title, Message string

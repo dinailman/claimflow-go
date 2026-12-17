@@ -4,6 +4,7 @@ package app_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
@@ -97,7 +98,7 @@ func TestPagesLoadNothingFromOtherSitesAndRunNoInlineCode(t *testing.T) {
 			t.Errorf("%s: loads from another site or has inline code:\n%s", path, p.body)
 		}
 	}
-	for _, asset := range []string{"/static/app.css", "/static/htmx.min.js"} {
+	for _, asset := range []string{"/static/app.css", "/static/htmx.min.js", "/static/app.js"} {
 		if p := browse(t, app, asset, nil, nil); p.status != http.StatusOK || len(p.body) < 100 {
 			t.Errorf("%s: want the embedded file, got %d", asset, p.status)
 		}
@@ -129,6 +130,51 @@ func TestUpdatesStopOnceTriageFinishes(t *testing.T) {
 	for _, path := range []string{"/", "/cases/" + id, "/cases/" + id + "/live", "/fragments/cases"} {
 		browse(t, app, path, nil, nil).mustNotContain(t, "hx-trigger")
 	}
+}
+
+// What a browser does with a response is decided by the htmx settings in the page: the
+// first rule that matches the status applies.
+func TestOnlyARefusedDecisionReplacesTheCaseOnAnError(t *testing.T) {
+	app := apptest.Start(t, nil)
+	body := browse(t, app, "/", nil, nil).body
+	_, rest, _ := strings.Cut(body, `name="htmx-config" content='`)
+	settings, _, _ := strings.Cut(rest, "'")
+	var config struct {
+		ResponseHandling []struct {
+			Code string
+			Swap bool
+		}
+	}
+	if err := json.Unmarshal([]byte(settings), &config); err != nil {
+		t.Fatal(err)
+	}
+	for status, want := range map[string]bool{"200": true, "409": true, "422": true, "404": false, "429": false, "500": false, "502": false} {
+		for _, rule := range config.ResponseHandling {
+			if regexp.MustCompile(rule.Code).MatchString(status) {
+				if rule.Swap != want {
+					t.Errorf("%s: want the page replaced to be %v", status, want)
+				}
+				break
+			}
+		}
+	}
+}
+
+func TestFailedUpdateIsAnErrorWithoutAPage(t *testing.T) {
+	app := apptest.Start(t, nil)
+	id := app.Submit(apptest.CleanInvoice())
+	if _, err := app.DB.Owner.Exec(t.Context(), `REVOKE SELECT ON cases FROM claimflow_app`); err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range []string{"/fragments/cases", "/cases/" + id + "/live"} {
+		p := browse(t, app, path, nil, nil, "HX-Request", "true")
+		if p.status != http.StatusInternalServerError {
+			t.Errorf("%s: want 500, got %d", path, p.status)
+		}
+		p.mustNotContain(t, "<html", "permission denied")
+	}
+	// A person who opens the page still gets one.
+	browse(t, app, "/", nil, nil).mustContain(t, "<html", "Something went wrong")
 }
 
 func TestReportAndQuoteAreShownAsPlainText(t *testing.T) {

@@ -170,6 +170,7 @@
     {{if .Form.Problems.reason}}<p class="error" id="reason-error" role="alert"><span aria-hidden="true">!</span> A reason is required because you chose against the recommendation. Add one, then choose again.</p>{{end}}
   {{end}}
   {{if .Form.Problems.decision}}<p class="error" role="alert"><span aria-hidden="true">!</span> Decision {{.Form.Problems.decision}}.</p>{{end}}
+  <p class="error" role="alert" id="decision-unanswered" hidden><span aria-hidden="true">!</span> No usable answer came back, so your decision may or may not be saved. Choose again in a moment: only one decision is ever recorded.</p>
   <div class="actions">
     <button type="submit" name="decision" value="approve" class="approve">Approve for payment{{if eq (printf "%s" .Case.Recommendation) "approve"}} <span class="sub">(recommended)</span>{{end}}</button>
     <button type="submit" name="decision" value="dispute" class="dispute">Dispute invoice{{if eq (printf "%s" .Case.Recommendation) "dispute"}} <span class="sub">(recommended)</span>{{end}}</button>
