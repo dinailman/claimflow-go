@@ -16,7 +16,7 @@ func (p *Pool) triageCase(ctx context.Context, job store.Job) error {
 	if in.ExceptionReport != "" {
 		claims, err := p.extractor.Extract(ctx, in.ExceptionReport)
 		if ctx.Err() != nil {
-			return ctx.Err() // The lease is over, so nothing could be saved.
+			return ctx.Err() // Out of time or shutting down, which says nothing about the report.
 		}
 		if err != nil {
 			p.log.Warn("extraction failed", "case_id", job.CaseID, "error", err)
