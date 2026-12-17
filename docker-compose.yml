@@ -41,6 +41,8 @@ services:
     environment:
       DATABASE_URL: *app_url
       PORT: "8090"
+      EXTRACTOR: ${EXTRACTOR:-fake}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
     ports: ["127.0.0.1:8090:8090"]
     stop_grace_period: 30s # longer than SHUTDOWN_TIMEOUT
     depends_on:
