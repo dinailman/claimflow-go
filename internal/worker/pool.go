@@ -188,11 +188,16 @@ func (p *Pool) gaveUp(ctx context.Context, job store.Job) triage.Result {
 		Reason: fmt.Sprintf("Automatic triage failed on attempt %d of %d.",
 			min(job.Attempt, p.cfg.MaxAttempts), p.cfg.MaxAttempts),
 	}
-	// Reviewers still get the rule flags, but only one try is made. If it fails, the job is
-	// claimed past its last attempt, and then nothing may keep the case from its reviewer.
-	if job.Attempt <= p.cfg.MaxAttempts {
+	// Reviewers still get the rule flags where they can be computed. One claim past the last
+	// attempt covers a job that crashed. If that fails too, the next claim saves the case
+	// without them, because nothing may keep it from its reviewer.
+	if job.Attempt <= p.cfg.MaxAttempts+1 {
 		if in, err := p.store.TriageInput(ctx, job.CaseID); err == nil {
-			result.Flags = p.rules.Assess(in).Flags
+			if in.ExceptionReport != "" {
+				in.ExtractionFailure = "Automatic triage failed before the report could be used."
+			}
+			evidence := p.rules.Assess(in)
+			result.Flags, result.Extraction = evidence.Flags, evidence.Extraction
 			return result
 		}
 	}

@@ -162,16 +162,27 @@ func TestCaseWhoseFlagsCannotBeSavedStillGoesToManualReview(t *testing.T) {
 }
 
 // The process never reports these failures, because it dies first.
-func TestCaseThatKeepsCrashingTheServiceGoesToManualReview(t *testing.T) {
-	db, id := waitingCase(t)
+func TestCaseThatKeepsCrashingTheServiceGoesToManualReviewWithItsFlags(t *testing.T) {
+	waiting := apptest.Start(t, apptest.Env{"TRIAGE_WORKERS": "0"})
+	invoice := apptest.CleanInvoice()
+	invoice.InvoiceCents *= 2
+	invoice.ExceptionReport = "Two pallets arrived crushed."
+	id := waiting.Submit(invoice)
+	waiting.Stop()
 	for range 3 {
-		claimAndCrash(t, db, time.Millisecond)
+		claimAndCrash(t, waiting.DB, time.Millisecond)
 		time.Sleep(5 * time.Millisecond)
 	}
 
-	c := apptest.StartOn(t, db, apptest.Env{"TRIAGE_MAX_ATTEMPTS": "3"}).WaitForTriage(id)
+	c := apptest.StartOn(t, waiting.DB, apptest.Env{"TRIAGE_MAX_ATTEMPTS": "3"}).WaitForTriage(id)
 
 	wantGivenUp(t, c, "attempt 3 of 3")
+	if len(c.RuleFlags) != 1 || c.RuleFlags[0].Kind != "overcharge" {
+		t.Errorf("want the overcharge still shown to the reviewer, got %+v", c.RuleFlags)
+	}
+	if c.Extraction == nil || !strings.Contains(c.Extraction.FailureReason, "Automatic triage failed") {
+		t.Errorf("want the report shown as unread because triage failed, got %+v", c.Extraction)
+	}
 }
 
 func wantGivenUp(t *testing.T, c apptest.Case, reason string) {
