@@ -1,0 +1,78 @@
+//go:build integration
+
+// Package testdb gives each integration test its own migrated PostgreSQL database.
+package testdb
+
+import (
+	"context"
+	"crypto/rand"
+	"net/url"
+	"os"
+	"strings"
+	"testing"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/dinailman/claimflow-go/internal/store"
+)
+
+// DB holds connections for both roles. Use App unless the test is about the owner.
+type DB struct {
+	App, Owner       *pgxpool.Pool
+	AppURL, OwnerURL string
+}
+
+// New fails rather than skips without a database: a skipped guarantee looks like a passing one.
+func New(t *testing.T) DB {
+	t.Helper()
+	ctx := context.Background()
+	ownerURL, appURL := os.Getenv("OWNER_DATABASE_URL"), os.Getenv("DATABASE_URL")
+	if ownerURL == "" || appURL == "" {
+		t.Fatal("OWNER_DATABASE_URL and DATABASE_URL are required; run `make test-integration`")
+	}
+	admin, err := pgx.Connect(ctx, ownerURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	name := "test_" + strings.ToLower(rand.Text())
+	if _, err := admin.Exec(ctx, "CREATE DATABASE "+name); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if _, err := admin.Exec(ctx, "DROP DATABASE "+name+" WITH (FORCE)"); err != nil {
+			t.Errorf("drop test database: %v", err)
+		}
+		_ = admin.Close(ctx)
+	})
+
+	db := DB{OwnerURL: withDatabase(t, ownerURL, name), AppURL: withDatabase(t, appURL, name)}
+	if err := store.Migrate(ctx, db.OwnerURL, db.AppURL); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Seed(ctx, db.OwnerURL); err != nil {
+		t.Fatal(err)
+	}
+	db.App, db.Owner = pool(t, db.AppURL), pool(t, db.OwnerURL)
+	return db
+}
+
+func withDatabase(t *testing.T, raw, name string) string {
+	t.Helper()
+	u, err := url.Parse(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	u.Path = "/" + name
+	return u.String()
+}
+
+func pool(t *testing.T, dsn string) *pgxpool.Pool {
+	t.Helper()
+	p, err := pgxpool.New(context.Background(), dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(p.Close)
+	return p
+}

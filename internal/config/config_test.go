@@ -1,0 +1,37 @@
+package config
+
+import (
+	"log/slog"
+	"strings"
+	"testing"
+)
+
+func env(m map[string]string) func(string) string { return func(k string) string { return m[k] } }
+
+func TestLoadServer(t *testing.T) {
+	cfg, err := LoadServer(env(map[string]string{"DATABASE_URL": "postgres://x", "PORT": "10000", "LOG_LEVEL": "debug"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.Port != 10000 || cfg.LogLevel != slog.LevelDebug {
+		t.Fatalf("unexpected config: %+v", cfg)
+	}
+}
+
+func TestLoadServerReportsEveryProblem(t *testing.T) {
+	_, err := LoadServer(env(map[string]string{"PORT": "99999", "LOG_LEVEL": "loud"}))
+	if err == nil {
+		t.Fatal("expected an error")
+	}
+	for _, want := range []string{"DATABASE_URL", "PORT", "LOG_LEVEL"} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("error does not mention %s: %v", want, err)
+		}
+	}
+}
+
+func TestLoadMigrationNeedsBothConnections(t *testing.T) {
+	if _, err := LoadMigration(env(map[string]string{"DATABASE_URL": "postgres://x"})); err == nil {
+		t.Fatal("expected an error without OWNER_DATABASE_URL")
+	}
+}

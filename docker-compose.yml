@@ -1,0 +1,49 @@
+name: claimflow
+
+x-app: &app
+  build: .
+  image: claimflow:dev
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: claimflow
+      POSTGRES_PASSWORD: owner-dev-password
+      POSTGRES_DB: claimflow
+    ports: ["127.0.0.1:15440:5432"]
+    volumes: ["pgdata:/var/lib/postgresql/data"]
+    healthcheck:
+      # Over TCP: the image's init phase only listens on the socket.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "claimflow"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  migrate:
+    <<: *app
+    command: ["migrate"]
+    environment: &owner
+      OWNER_DATABASE_URL: postgres://claimflow:owner-dev-password@postgres:5432/claimflow?sslmode=disable
+      DATABASE_URL: &app_url postgres://claimflow_app:app-dev-password@postgres:5432/claimflow?sslmode=disable
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  seed:
+    <<: *app
+    command: ["seed"]
+    environment: *owner
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+  app:
+    <<: *app
+    environment:
+      DATABASE_URL: *app_url
+      PORT: "8090"
+    ports: ["127.0.0.1:8090:8090"]
+    depends_on:
+      seed: { condition: service_completed_successfully }
+
+volumes:
+  pgdata:
