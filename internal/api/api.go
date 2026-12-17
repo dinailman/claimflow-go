@@ -33,7 +33,14 @@ func (a *API) Handler() http.Handler {
 	mux.HandleFunc("POST /api/login", a.logIn)
 	mux.HandleFunc("POST /api/logout", a.logOut)
 	mux.HandleFunc("POST /api/cases/{id}/decision", a.decideCase)
-	return mux
+
+	// Browsers attach the session cookie to requests that other sites make, so those are
+	// refused. Clients that are not browsers send no origin and are unaffected.
+	crossOrigin := http.NewCrossOriginProtection()
+	crossOrigin.SetDenyHandler(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		a.writeJSON(w, http.StatusForbidden, errorBody{Error: "requests from other sites are refused"})
+	}))
+	return crossOrigin.Handler(mux)
 }
 
 func (a *API) writeJSON(w http.ResponseWriter, status int, body any) {
