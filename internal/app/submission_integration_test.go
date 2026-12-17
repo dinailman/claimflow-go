@@ -3,7 +3,9 @@
 package app_test
 
 import (
+	"context"
 	"net/http"
+	"sync"
 	"testing"
 
 	"github.com/dinailman/claimflow-go/internal/apptest"
@@ -78,5 +80,61 @@ func TestRetryWithReorderedAndSpacedJSONIsTheSameContent(t *testing.T) {
 
 	if status != http.StatusAccepted || retry.ID != first.ID {
 		t.Errorf("want the original case %s, got %d %q", first.ID, status, retry.ID)
+	}
+}
+
+func TestFiftySimultaneousSubmissionsWithOneKeyCreateOneCase(t *testing.T) {
+	first := apptest.Start(t, nil)
+	second := apptest.StartOn(t, first.DB, nil)
+
+	ids := make([]string, 50)
+	statuses := make([]int, 50)
+	var wg sync.WaitGroup
+	for i := range ids {
+		app := first
+		if i%2 == 1 {
+			app = second
+		}
+		wg.Go(func() {
+			var got accepted
+			statuses[i] = app.Post("key-1", apptest.CleanInvoice(), &got)
+			ids[i] = got.ID
+		})
+	}
+	wg.Wait()
+
+	for i := range ids {
+		if statuses[i] != http.StatusAccepted || ids[i] != ids[0] || ids[0] == "" {
+			t.Fatalf("request %d: want 202 and case %q, got %d %q", i, ids[0], statuses[i], ids[i])
+		}
+	}
+	c := first.WaitForTriage(ids[0])
+	submitted := 0
+	for _, e := range c.AuditHistory {
+		if e.Kind == "submitted" {
+			submitted++
+		}
+	}
+	if submitted != 1 || len(c.AuditHistory) != 3 {
+		t.Errorf("want one submission event and one triage, got %+v", c.AuditHistory)
+	}
+	// The API does not expose jobs, so count them where they are kept.
+	var cases, jobs int
+	err := first.DB.Owner.QueryRow(context.Background(),
+		`SELECT (SELECT count(*) FROM cases), (SELECT count(*) FROM jobs)`).Scan(&cases, &jobs)
+	if err != nil || cases != 1 || jobs != 1 {
+		t.Errorf("want one case and one job, got %d and %d (%v)", cases, jobs, err)
+	}
+}
+
+func TestTwoKeysForTheSameInvoiceCreateTwoCases(t *testing.T) {
+	app := apptest.Start(t, nil)
+	var first, second accepted
+
+	app.Post("key-1", apptest.CleanInvoice(), &first)
+	app.Post("key-2", apptest.CleanInvoice(), &second)
+
+	if first.ID == "" || second.ID == "" || first.ID == second.ID {
+		t.Errorf("want two cases, got %q and %q", first.ID, second.ID)
 	}
 }
