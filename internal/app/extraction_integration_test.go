@@ -14,14 +14,15 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/dinailman/claimflow-go/internal/apptest"
+	"github.com/dinailman/claimflow-go/internal/extraction"
 	"github.com/dinailman/claimflow-go/internal/triage"
 )
 
 // extractorFunc stands in for the model.
 type extractorFunc func(ctx context.Context, report string) (triage.Claims, error)
 
-func (f extractorFunc) Extract(ctx context.Context, report string) (triage.Claims, error) {
-	return f(ctx, report)
+func (f extractorFunc) Extract(ctx context.Context, r extraction.Request) (triage.Claims, error) {
+	return f(ctx, r.Report)
 }
 
 func answer(category, quote string, confidence float64) extractorFunc {
@@ -88,7 +89,7 @@ func TestFailedExtractionReachesTheReviewerWithTheRuleFlags(t *testing.T) {
 		"quote with NUL byte": answer("damage", "crushed\x00", 0.9),
 	} {
 		t.Run(name, func(t *testing.T) {
-			app := apptest.StartWithExtractor(t, nil, extractor)
+			app := apptest.StartWithExtractor(t, apptest.Env{"TRIAGE_RETRY_DELAY": "10ms"}, extractor)
 			invoice := invoiceWithReport("Two pallets arrived crushed.")
 			invoice.InvoiceCents = 200000
 			c := app.WaitForTriage(app.Submit(invoice))

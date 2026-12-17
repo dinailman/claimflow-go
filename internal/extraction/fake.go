@@ -33,8 +33,8 @@ var sentenceEnd = regexp.MustCompile(`[.!?]\s+|\n+`)
 
 // Extract quotes the first sentence that contains a keyword, or the first sentence of a
 // report that contains none.
-func (Fake) Extract(_ context.Context, report string) (triage.Claims, error) {
-	sentences := sentenceEnd.Split(strings.TrimSpace(report), -1)
+func (Fake) Extract(_ context.Context, r Request) (triage.Claims, error) {
+	sentences := sentenceEnd.Split(strings.TrimSpace(r.Report), -1)
 	for _, k := range fakeKeywords {
 		for _, sentence := range sentences {
 			if k.pattern.MatchString(sentence) {

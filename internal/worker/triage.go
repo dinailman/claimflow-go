@@ -3,6 +3,8 @@ package worker
 import (
 	"context"
 
+	"github.com/dinailman/claimflow-go/internal/backoff"
+	"github.com/dinailman/claimflow-go/internal/extraction"
 	"github.com/dinailman/claimflow-go/internal/store"
 )
 
@@ -14,15 +16,21 @@ func (p *Pool) triageCase(ctx context.Context, job store.Job) error {
 		return err
 	}
 	if in.ExceptionReport != "" {
-		claims, err := p.extractor.Extract(ctx, in.ExceptionReport)
-		if ctx.Err() != nil {
+		claims, err := p.extractor.Extract(ctx, extraction.Request{
+			CaseID: job.CaseID, Attempt: job.Attempt, Report: in.ExceptionReport,
+		})
+		switch {
+		case ctx.Err() != nil:
 			return ctx.Err() // Out of time or shutting down, which says nothing about the report.
-		}
-		if err != nil {
-			p.log.Warn("extraction failed", "case_id", job.CaseID, "error", err)
-			in.ExtractionFailure = "The extractor returned an error."
-		} else {
+		case err == nil:
 			in.Claims = &claims
+		case job.Attempt < p.cfg.MaxAttempts && !backoff.IsPermanent(err):
+			return err
+		default:
+			// Saving the reason here, rather than giving up on the case, keeps the whole policy
+			// and tells the reviewer what went wrong.
+			p.log.Warn("extraction failed", "case_id", job.CaseID, "attempt", job.Attempt, "error", err)
+			in.ExtractionFailure = extraction.FailureReason(err)
 		}
 	}
 	return p.store.SaveTriage(ctx, job, p.rules.Assess(in))

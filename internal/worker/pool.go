@@ -163,7 +163,7 @@ func (p *Pool) run(recordCtx, workCtx context.Context, job store.Job, claimedAt 
 		log.Error("triage failed, sending the case to manual review", "error", err)
 		err = p.store.SaveTriage(recordCtx, job, p.gaveUp(recordCtx, job))
 	default:
-		delay := backoff.Delay(p.cfg.RetryDelay, job.Attempt)
+		delay := max(backoff.Delay(p.cfg.RetryDelay, job.Attempt), extraction.RetryAfter(err))
 		log.Warn("triage failed, will retry", "delay", delay, "error", err)
 		err = p.store.RetryJob(recordCtx, job, delay)
 	}
