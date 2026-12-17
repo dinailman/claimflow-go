@@ -1,10 +1,8 @@
 package api
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
 	"strings"
 	"unicode/utf8"
@@ -15,9 +13,6 @@ import (
 const (
 	// maxKeyLength keeps a client from storing and indexing arbitrarily large keys.
 	maxKeyLength = 255
-	// maxBodyBytes is far above any valid submission, whose report is at most 10,000
-	// characters, and far below what could strain the service.
-	maxBodyBytes = 128 << 10
 	// maxInvoiceCents is $10 million. A larger amount is far more likely to be a
 	// client bug, such as a value in the wrong unit, than a real invoice.
 	maxInvoiceCents = 1_000_000_000
@@ -52,9 +47,8 @@ func (a *API) submitCase(w http.ResponseWriter, r *http.Request) {
 		})
 		return
 	}
-	req, status, message := readSubmission(w, r)
-	if status != 0 {
-		a.writeJSON(w, status, errorBody{Error: message})
+	var req submitRequest
+	if !a.readBody(w, r, &req) {
 		return
 	}
 	sub, problems := a.validate(req)
@@ -98,26 +92,6 @@ func keyProblem(key string) string {
 		return "must be printable ASCII"
 	}
 	return ""
-}
-
-// readSubmission decodes the body. A non-zero status means the body was refused, with
-// a message that says what is wrong without quoting the decoder's own error.
-func readSubmission(w http.ResponseWriter, r *http.Request) (req submitRequest, status int, message string) {
-	body := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxBodyBytes))
-	// A misspelt optional field would otherwise be dropped without the client knowing.
-	body.DisallowUnknownFields()
-	err := body.Decode(&req)
-	if err == nil {
-		// Anything after the object would be ignored, so it is refused instead.
-		if _, err = body.Token(); err == io.EOF {
-			return req, 0, ""
-		}
-	}
-	var tooLarge *http.MaxBytesError
-	if errors.As(err, &tooLarge) {
-		return req, http.StatusRequestEntityTooLarge, fmt.Sprintf("the body must be at most %d bytes", maxBodyBytes)
-	}
-	return req, http.StatusBadRequest, "the body must be one JSON object with only the documented fields"
 }
 
 // validate reports every problem at once. Text fields are trimmed, so that a

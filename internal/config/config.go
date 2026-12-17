@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"strconv"
+	"strings"
 )
 
 // Server configures the running service. It deliberately has no owner connection:
@@ -17,6 +18,9 @@ type Server struct {
 	// TriageWorkers is how many cases are triaged at once. With 0 the service accepts
 	// cases and leaves them pending.
 	TriageWorkers int
+	// ClientIPHeader names the header in which a trusted proxy states the client's
+	// address. Empty means that clients connect directly.
+	ClientIPHeader string
 	// ReportMaxChars is the longest exception report a submission may carry.
 	ReportMaxChars int
 	// OverchargeToleranceBPS is how far above the agreed rate an invoice may go before
@@ -56,12 +60,24 @@ func LoadServer(getenv func(string) string) (Server, error) {
 	if cfg.DatabaseURL == "" {
 		errs = append(errs, errors.New("DATABASE_URL is required"))
 	}
+	cfg.ClientIPHeader = getenv("CLIENT_IP_HEADER")
+	if h := cfg.ClientIPHeader; strings.EqualFold(h, "X-Forwarded-For") || strings.EqualFold(h, "Forwarded") {
+		errs = append(errs, fmt.Errorf("CLIENT_IP_HEADER cannot be %s: clients can add their own entries to it", h))
+	}
 	if v := getenv("LOG_LEVEL"); v != "" {
 		if err := cfg.LogLevel.UnmarshalText([]byte(v)); err != nil {
 			errs = append(errs, fmt.Errorf("LOG_LEVEL: %w", err))
 		}
 	}
 	return cfg, errors.Join(errs...)
+}
+
+// LoadOwner reads the connection for commands that only change data as the owner.
+func LoadOwner(getenv func(string) string) (ownerDatabaseURL string, err error) {
+	if v := getenv("OWNER_DATABASE_URL"); v != "" {
+		return v, nil
+	}
+	return "", errors.New("OWNER_DATABASE_URL is required")
 }
 
 // LoadMigration reads the settings for the migrate and seed commands.
