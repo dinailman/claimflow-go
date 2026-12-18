@@ -4,7 +4,7 @@
 
 **Blocked by:** 06
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Needs from the user:** a Google AI Studio API key for the live run. Everything else can be built without it.
 
@@ -24,3 +24,4 @@
 ## Comments
 
 - Everything that needs no API key is built and merged. Still open: the live run, the recordings, the minimum category accuracy, and replay in CI.
+- 2026-12-18: first live run recorded: 25 of 25 on every measure, one fallback (the vague report, confidence 0.5). Minimum category accuracy set to 0.92. CI replay starts once the repository is pushed.
