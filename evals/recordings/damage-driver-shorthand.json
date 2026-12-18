@@ -1,0 +1,8 @@
+{
+  "model": "gemini-3.5-flash-lite",
+  "fingerprint": "a42899decf7243dd3c1da147f4f3a50707aab476431cceee6a8c60e0af9296e9",
+  "report_sha256": "0616ffc939a6a9a4a8d92c83079e4a989b231208434960dd5d8df25986b23098",
+  "recorded_at": "2026-12-18T08:48:05Z",
+  "latency_ms": 3322,
+  "response": "{\n  \"candidates\": [\n    {\n      \"content\": {\n        \"parts\": [\n          {\n            \"text\": \"{\\n  \\\"quoted_clause\\\": \\\"top tier crushed\\\",\\n  \\\"category\\\": \\\"damage\\\",\\n  \\\"confidence\\\": 0.95\\n}\",\n            \"thoughtSignature\": \"EqMBCqABAVjVB3sakU8SyR16jQfkVYdSV+g8cP13Oh9PaPT+czUedo/50rhBdf4PPL6lV03z7PnkC0DK0j3b79OF5FyILZo/GHnIb0OsEwKe0dgK5SmFkofbyWI2uLHyHPWQQhQthjsaDXXzIOtzoCkbQAYRWYPWWVvrGGLFZwNog4PC63D5fkAe+Wnw4e4m3O/JK58E0zGp9MiiUV31Zo/lx0fHGA==\"\n          }\n        ],\n        \"role\": \"model\"\n      },\n      \"finishReason\": \"STOP\",\n      \"index\": 0\n    }\n  ],\n  \"usageMetadata\": {\n    \"promptTokenCount\": 348,\n    \"candidatesTokenCount\": 33,\n    \"totalTokenCount\": 381,\n    \"promptTokensDetails\": [\n      {\n        \"modality\": \"TEXT\",\n        \"tokenCount\": 348\n      }\n    ],\n    \"serviceTier\": \"standard\"\n  },\n  \"modelVersion\": \"gemini-3.5-flash-lite\",\n  \"responseId\": \"QvMka-ihCpe-4t4PxpPN8AU\"\n}\n"
+}

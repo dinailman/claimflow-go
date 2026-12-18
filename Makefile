@@ -3,7 +3,7 @@ export DATABASE_URL ?= postgres://claimflow_app:app-dev-password@localhost:15440
 
 # The share of right categories, from 0 to 1, below which a replay fails. 0 sets no minimum.
 # Set it slightly below the first live score.
-EVALS_MIN_CATEGORY_ACCURACY := 0
+EVALS_MIN_CATEGORY_ACCURACY := 0.92
 
 .PHONY: up down check test test-integration evals-live evals-replay
 

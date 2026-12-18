@@ -1,0 +1,8 @@
+{
+  "model": "gemini-3.5-flash-lite",
+  "fingerprint": "a42899decf7243dd3c1da147f4f3a50707aab476431cceee6a8c60e0af9296e9",
+  "report_sha256": "84712be08fc5f00a73aff59acdefb5dab99d4b9378561efaeae1d79403457bed",
+  "recorded_at": "2026-12-18T08:50:02Z",
+  "latency_ms": 1275,
+  "response": "{\n  \"candidates\": [\n    {\n      \"content\": {\n        \"parts\": [\n          {\n            \"text\": \"{\\n  \\\"quoted_clause\\\": \\\"Carrier billed us 3 hrs detention.\\\",\\n  \\\"category\\\": \\\"unauthorized_charge\\\",\\n  \\\"confidence\\\": 1\\n}\",\n            \"thoughtSignature\": \"EqQBCqEBAVjVB3u/Xsz5fkwsQ4nvlrhdJwOB2sCR1hSg78Rqa1b/yzZyb6tiQhYuYerYuIzltYLeZHkIkjOl222uwuRn9KRpij7locjIDFVqQNxb4sRIF2wHAs7O8Xrk2R5lUJ3mQZMCYd9CctGmCOnUci/Sr4u0pY71gasF6haJR2bkF1AHCqatCIqt6AB4cMpmZpOwIwfLS0P0b73/H22dbsbhFj0=\"\n          }\n        ],\n        \"role\": \"model\"\n      },\n      \"finishReason\": \"STOP\",\n      \"index\": 0\n    }\n  ],\n  \"usageMetadata\": {\n    \"promptTokenCount\": 362,\n    \"candidatesTokenCount\": 37,\n    \"totalTokenCount\": 399,\n    \"promptTokensDetails\": [\n      {\n        \"modality\": \"TEXT\",\n        \"tokenCount\": 362\n      }\n    ],\n    \"serviceTier\": \"standard\"\n  },\n  \"modelVersion\": \"gemini-3.5-flash-lite\",\n  \"responseId\": \"ufMka5SiFqym694Pqfm9kAw\"\n}\n"
+}

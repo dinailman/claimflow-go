@@ -1,0 +1,8 @@
+{
+  "model": "gemini-3.5-flash-lite",
+  "fingerprint": "a42899decf7243dd3c1da147f4f3a50707aab476431cceee6a8c60e0af9296e9",
+  "report_sha256": "fee4247691c0bb390c0c3a5422278816a50a01e8ab79f2e95d20805a8f0a598f",
+  "recorded_at": "2026-12-18T08:48:53Z",
+  "latency_ms": 2062,
+  "response": "{\n  \"candidates\": [\n    {\n      \"content\": {\n        \"parts\": [\n          {\n            \"text\": \"{\\n  \\\"quoted_clause\\\": \\\"Five cases unaccounted for\\\",\\n  \\\"category\\\": \\\"shortage\\\",\\n  \\\"confidence\\\": 1.0\\n}\",\n            \"thoughtSignature\": \"EqMBCqABAVjVB3sldFmg/T/HwL9qVV1w1CQV25+k+5mpSgzzLdUAPS64VTpoUqCQ1H5XOymHnm0KWtKy48C7YqUpHD2VKPtmADfKp7gojcVw5bXlnCfFJBz0WS0b493p6OMel5x+pqQxvXhCwTcxEkwEKsQvTaaYyTwr0a6CsuDXVxGFKLJno2Gt9wFPzrmQhWo2BpMIvuPStrYL0orpJcxlEC8vjQ==\"\n          }\n        ],\n        \"role\": \"model\"\n      },\n      \"finishReason\": \"STOP\",\n      \"index\": 0\n    }\n  ],\n  \"usageMetadata\": {\n    \"promptTokenCount\": 388,\n    \"candidatesTokenCount\": 35,\n    \"totalTokenCount\": 423,\n    \"promptTokensDetails\": [\n      {\n        \"modality\": \"TEXT\",\n        \"tokenCount\": 388\n      }\n    ],\n    \"serviceTier\": \"standard\"\n  },\n  \"modelVersion\": \"gemini-3.5-flash-lite\",\n  \"responseId\": \"c_Mka8LbDJv-qfkPnpbl6AQ\"\n}\n"
+}

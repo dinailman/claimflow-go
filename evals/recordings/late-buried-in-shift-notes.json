@@ -1,0 +1,8 @@
+{
+  "model": "gemini-3.5-flash-lite",
+  "fingerprint": "a42899decf7243dd3c1da147f4f3a50707aab476431cceee6a8c60e0af9296e9",
+  "report_sha256": "db339fe4cc92a8b8c83b7dcec9c4c29ce55f517d7df1e7f6be165002ee6ee26a",
+  "recorded_at": "2026-12-18T08:49:41Z",
+  "latency_ms": 990,
+  "response": "{\n  \"candidates\": [\n    {\n      \"content\": {\n        \"parts\": [\n          {\n            \"text\": \"{\\n  \\\"quoted_clause\\\": \\\"It was supposed to be here before midnight on the 17th, so the promo pallets missed the store trucks and the whole promotion started without product.\\\",\\n  \\\"category\\\": \\\"late_delivery\\\",\\n  \\\"confidence\\\": 1\\n}\",\n            \"thoughtSignature\": \"EqQBCqEBAVjVB3sGcTvX59yMHLNCJliPCgVcNK9ipZXhQ7uXxdHyxZK0dxbHk9BXxVz2u3Bh+VWXQIxFmYtU2AgDMhS0V/T664W80ymbDECFHd5lhSSmuERxFzIF4C5awPsK41UWFpxU0BHZ59Bk5hplUxEH2vFawrfL5CKqCIMJV3Edz/AMs3Y9WfCAn37k1AF51LksX7FrvCTn91bNRFu2tWTEhcY=\"\n          }\n        ],\n        \"role\": \"model\"\n      },\n      \"finishReason\": \"STOP\",\n      \"index\": 0\n    }\n  ],\n  \"usageMetadata\": {\n    \"promptTokenCount\": 429,\n    \"candidatesTokenCount\": 59,\n    \"totalTokenCount\": 488,\n    \"promptTokensDetails\": [\n      {\n        \"modality\": \"TEXT\",\n        \"tokenCount\": 429\n      }\n    ],\n    \"serviceTier\": \"standard\"\n  },\n  \"modelVersion\": \"gemini-3.5-flash-lite\",\n  \"responseId\": \"pPMka8GNE4r4694P86i2wAo\"\n}\n"
+}

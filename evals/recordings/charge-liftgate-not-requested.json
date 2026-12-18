@@ -1,0 +1,8 @@
+{
+  "model": "gemini-3.5-flash-lite",
+  "fingerprint": "a42899decf7243dd3c1da147f4f3a50707aab476431cceee6a8c60e0af9296e9",
+  "report_sha256": "f1bda05f645e9d0e2dde27edaf6a963618b72dd761e3adf6fbcf57e84707aa86",
+  "recorded_at": "2026-12-18T08:49:55Z",
+  "latency_ms": 998,
+  "response": "{\n  \"candidates\": [\n    {\n      \"content\": {\n        \"parts\": [\n          {\n            \"text\": \"{\\n  \\\"quoted_clause\\\": \\\"Invoice has a $95 liftgate line on it.\\\",\\n  \\\"category\\\": \\\"unauthorized_charge\\\",\\n  \\\"confidence\\\": 1.0\\n}\",\n            \"thoughtSignature\": \"EqQBCqEBAVjVB3uBvRlotkOYWoBf5K8Agiqk61Sk7ZazAy2tPGiMYsFnYv56oOToBKibqiBdFHnizw0Y6hJwoKl9XjPdBHQGWyDDKT5f5MJp8392lVfYJfdZgMhgwhRC0A6RHPBp5nfZ2sbukahqcod3hjcRIdUtSANGaHXvkN2fSvFKUgmSCCkfR6miOI+wt4Vwwc6CZUjQO90eOlpnOzAgGCQ9l2M=\"\n          }\n        ],\n        \"role\": \"model\"\n      },\n      \"finishReason\": \"STOP\",\n      \"index\": 0\n    }\n  ],\n  \"usageMetadata\": {\n    \"promptTokenCount\": 337,\n    \"candidatesTokenCount\": 43,\n    \"totalTokenCount\": 380,\n    \"promptTokensDetails\": [\n      {\n        \"modality\": \"TEXT\",\n        \"tokenCount\": 337\n      }\n    ],\n    \"serviceTier\": \"standard\"\n  },\n  \"modelVersion\": \"gemini-3.5-flash-lite\",\n  \"responseId\": \"svMka_PFFeyz694Puey3mQw\"\n}\n"
+}

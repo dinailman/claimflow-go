@@ -1,0 +1,8 @@
+{
+  "model": "gemini-3.5-flash-lite",
+  "fingerprint": "a42899decf7243dd3c1da147f4f3a50707aab476431cceee6a8c60e0af9296e9",
+  "report_sha256": "230baa6fdcfcf1b2a2fef63cdca26ea548896e6ca53fe34df9c2c98a2e7d5bcb",
+  "recorded_at": "2026-12-18T08:48:31Z",
+  "latency_ms": 1786,
+  "response": "{\n  \"candidates\": [\n    {\n      \"content\": {\n        \"parts\": [\n          {\n            \"text\": \"{\\n  \\\"quoted_clause\\\": \\\"4 drums dented and one with the lid popped\\\",\\n  \\\"category\\\": \\\"damage\\\",\\n  \\\"confidence\\\": 1.0\\n}\",\n            \"thoughtSignature\": \"EqMBCqABAVjVB3vhl8tkCmomIERI4MdraWZcD0qA7az0gIKmwPSr2lopK0S7utB4Sh8FlgQUmSnft2fPyY2ZCMVp4pe+wJ5F7uYnKTBK7IYW8KgzoLjLBYS9nCiuqNjpSg4H6AugGUbE5r4RxR5/Y83W50ZxGwpuKCnYPannsXQ8O51znAVKUzBQNCN2G6y2RkGDEQ/XRVSx3enbsxNGKioOZiyUWA==\"\n          }\n        ],\n        \"role\": \"model\"\n      },\n      \"finishReason\": \"STOP\",\n      \"index\": 0\n    }\n  ],\n  \"usageMetadata\": {\n    \"promptTokenCount\": 364,\n    \"candidatesTokenCount\": 39,\n    \"totalTokenCount\": 403,\n    \"promptTokensDetails\": [\n      {\n        \"modality\": \"TEXT\",\n        \"tokenCount\": 364\n      }\n    ],\n    \"serviceTier\": \"standard\"\n  },\n  \"modelVersion\": \"gemini-3.5-flash-lite\",\n  \"responseId\": \"XvMka8PfCY_SmNMP2rXhoAE\"\n}\n"
+}

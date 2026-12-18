@@ -1,0 +1,8 @@
+{
+  "model": "gemini-3.5-flash-lite",
+  "fingerprint": "a42899decf7243dd3c1da147f4f3a50707aab476431cceee6a8c60e0af9296e9",
+  "report_sha256": "15a00b8c64109f7ae49dd0ea87a1475b325198065c5324753f6d70e5c3bba4a7",
+  "recorded_at": "2026-12-18T08:50:44Z",
+  "latency_ms": 844,
+  "response": "{\n  \"candidates\": [\n    {\n      \"content\": {\n        \"parts\": [\n          {\n            \"text\": \"{\\n  \\\"quoted_clause\\\": \\\"Reminder that forklift recertification is Thursday at 10 in the training room.\\\",\\n  \\\"category\\\": \\\"other\\\",\\n  \\\"confidence\\\": 1\\n}\",\n            \"thoughtSignature\": \"EqQBCqEBAVjVB3ulvpkAMdt1+mtmOWIqzY9PtfMZOhcr2tLy6K+6JA0fLKJeA5wrm/nQFlf0FKewFyMfrG7mEboWSjTkYOjR2KT6Y0ifIvfvlGHLj5yogcKFqm3wjAAghwTAR0iSiKqmebAm/8fy21wWSXPw0AxlaMm7aerIwMYJWIciv81ZmKBHmn3shqrEruzx3O29KLOiM8TNYJH2y+FTLcaXAiE=\"\n          }\n        ],\n        \"role\": \"model\"\n      },\n      \"finishReason\": \"STOP\",\n      \"index\": 0\n    }\n  ],\n  \"usageMetadata\": {\n    \"promptTokenCount\": 339,\n    \"candidatesTokenCount\": 43,\n    \"totalTokenCount\": 382,\n    \"promptTokensDetails\": [\n      {\n        \"modality\": \"TEXT\",\n        \"tokenCount\": 339\n      }\n    ],\n    \"serviceTier\": \"standard\"\n  },\n  \"modelVersion\": \"gemini-3.5-flash-lite\",\n  \"responseId\": \"4_Mka-jEHMX60PoPz929-Ao\"\n}\n"
+}

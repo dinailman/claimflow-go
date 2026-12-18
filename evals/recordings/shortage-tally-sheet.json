@@ -1,0 +1,8 @@
+{
+  "model": "gemini-3.5-flash-lite",
+  "fingerprint": "a42899decf7243dd3c1da147f4f3a50707aab476431cceee6a8c60e0af9296e9",
+  "report_sha256": "ecdd82501a1b7d41f3234fb3bea65e97c625c507de6d9e393e169d7b3fbd7370",
+  "recorded_at": "2026-12-18T08:48:42Z",
+  "latency_ms": 5704,
+  "response": "{\n  \"candidates\": [\n    {\n      \"content\": {\n        \"parts\": [\n          {\n            \"text\": \"{\\\"quoted_clause\\\": \\\"short 3 ctn, sku ending 0713\\\", \\\"category\\\": \\\"shortage\\\", \\\"confidence\\\": 1.0}\",\n            \"thoughtSignature\": \"EqMBCqABAVjVB3tIAJJY8HA3pooYJLHCEaOcqf0OXUJKRGF6hdIyATok03eGoCERqZHMNtMQHaO339Arang1F8ad0Lc7GoPqHfojMHl756DXuyBSmscDHuClRZZlYPCJm3jqIpy8WuS2ExtsGmH8iKrBbKxJ5q9WT8G4vvyihHXyJUXANOaoTBXoeJReMDHGBPj1nxVZ5scjapjgT1Kz962zvPtcAQ==\"\n          }\n        ],\n        \"role\": \"model\"\n      },\n      \"finishReason\": \"STOP\",\n      \"index\": 0\n    }\n  ],\n  \"usageMetadata\": {\n    \"promptTokenCount\": 341,\n    \"candidatesTokenCount\": 35,\n    \"totalTokenCount\": 376,\n    \"promptTokensDetails\": [\n      {\n        \"modality\": \"TEXT\",\n        \"tokenCount\": 341\n      }\n    ],\n    \"serviceTier\": \"standard\"\n  },\n  \"modelVersion\": \"gemini-3.5-flash-lite\",\n  \"responseId\": \"ZfMka_ffCp7q694P3-Kb0Qc\"\n}\n"
+}

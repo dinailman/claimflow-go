@@ -1,0 +1,8 @@
+{
+  "model": "gemini-3.5-flash-lite",
+  "fingerprint": "a42899decf7243dd3c1da147f4f3a50707aab476431cceee6a8c60e0af9296e9",
+  "report_sha256": "73ebcf12e464016c14b5e7d556d1cf31c9c691aea0f016cfaba19366aa9dae0e",
+  "recorded_at": "2026-12-18T08:49:03Z",
+  "latency_ms": 5064,
+  "response": "{\n  \"candidates\": [\n    {\n      \"content\": {\n        \"parts\": [\n          {\n            \"text\": \"{\\n  \\\"quoted_clause\\\": \\\"a third of the order never made it onto the truck\\\",\\n  \\\"category\\\": \\\"shortage\\\",\\n  \\\"confidence\\\": 0.95\\n}\",\n            \"thoughtSignature\": \"EqMBCqABAVjVB3uc8dYdkFSMPwU7DpZ8TFrEySNmLFOdHBU7ca6I0bDh0FNj2S2T98w84q+dvqNNKub+x2sSzhtwiGsm0uHhm5vg1QuAPR0ZqYdRSIg0VuILBGilm3DpKbalkQuVyfeQ1Kt/uwtaayXwN0zHNhrn1gkopWAJxxjm6knGLDm3DHjdcq4URDB8U+aB7yIuE/7oZTefUTDXtKYxn42+4A==\"\n          }\n        ],\n        \"role\": \"model\"\n      },\n      \"finishReason\": \"STOP\",\n      \"index\": 0\n    }\n  ],\n  \"usageMetadata\": {\n    \"promptTokenCount\": 397,\n    \"candidatesTokenCount\": 42,\n    \"totalTokenCount\": 439,\n    \"promptTokensDetails\": [\n      {\n        \"modality\": \"TEXT\",\n        \"tokenCount\": 397\n      }\n    ],\n    \"serviceTier\": \"standard\"\n  },\n  \"modelVersion\": \"gemini-3.5-flash-lite\",\n  \"responseId\": \"evMka9WyDvGtjuMPp9SfmQ8\"\n}\n"
+}

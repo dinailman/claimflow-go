@@ -1,0 +1,8 @@
+{
+  "model": "gemini-3.5-flash-lite",
+  "fingerprint": "a42899decf7243dd3c1da147f4f3a50707aab476431cceee6a8c60e0af9296e9",
+  "report_sha256": "0673f2187b1c2a220f08b619877cbaa2dd8334e1a2bf25518a7944bf1b73b32a",
+  "recorded_at": "2026-12-18T08:48:46Z",
+  "latency_ms": 1941,
+  "response": "{\n  \"candidates\": [\n    {\n      \"content\": {\n        \"parts\": [\n          {\n            \"text\": \"{\\n  \\\"quoted_clause\\\": \\\"the bill of lading says 12 pallets and I've only got 11 on my floor.\\\",\\n  \\\"category\\\": \\\"shortage\\\",\\n  \\\"confidence\\\": 1.0\\n}\",\n            \"thoughtSignature\": \"EqMBCqABAVjVB3sUyqd2PIwjlMHnD3GxdlliNPaHlI6YaguO8S6+XfLDC28uTj7WMwMlabHXtoou4myzOOGU1xWyrrqKwp1/NdujqUNZnI9r6/LFHIIeciQMqbGvDXowZjKBZ+L3pJ8MXzkJ88/UFNIpJq7dh4aPb8dcXOb3S1FMNMoQcP7LRO0BsvVHitmrNCwy+9GThgVagkDb8PR5KJ1xL3/nkg==\"\n          }\n        ],\n        \"role\": \"model\"\n      },\n      \"finishReason\": \"STOP\",\n      \"index\": 0\n    }\n  ],\n  \"usageMetadata\": {\n    \"promptTokenCount\": 388,\n    \"candidatesTokenCount\": 51,\n    \"totalTokenCount\": 439,\n    \"promptTokensDetails\": [\n      {\n        \"modality\": \"TEXT\",\n        \"tokenCount\": 388\n      }\n    ],\n    \"serviceTier\": \"standard\"\n  },\n  \"modelVersion\": \"gemini-3.5-flash-lite\",\n  \"responseId\": \"bPMka_PCC66p4t4Pmt7w-Aw\"\n}\n"
+}

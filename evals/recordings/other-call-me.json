@@ -1,0 +1,8 @@
+{
+  "model": "gemini-3.5-flash-lite",
+  "fingerprint": "a42899decf7243dd3c1da147f4f3a50707aab476431cceee6a8c60e0af9296e9",
+  "report_sha256": "1e0d2e9745ecf03f377e556c8635a04e1908f31017848d16e28f7d4bf222ecc4",
+  "recorded_at": "2026-12-18T08:50:37Z",
+  "latency_ms": 880,
+  "response": "{\n  \"candidates\": [\n    {\n      \"content\": {\n        \"parts\": [\n          {\n            \"text\": \"{\\n  \\\"quoted_clause\\\": \\\"not happy with this delivery\\\",\\n  \\\"category\\\": \\\"other\\\",\\n  \\\"confidence\\\": 0.5\\n}\",\n            \"thoughtSignature\": \"EqQBCqEBAVjVB3tUTBXC/9CyU0a3EBvWu+9RsiozDjuDpvMI8A6LGnISzxUnH6CzvKvnOcvbd+vs3hAbPNjmNoKnW3TbVf/qx3p6rcipZ0dN219I/xo/tNdltsJECbGqE2CmZwAJRsgrBzr8T8QBaN18tsC2pnM2rin6c6S/uXkS7RDJg+rwpvlTZDy/L42PIY6rhJtBgbs2LHwj/DTBU5vzMf8ovoo=\"\n          }\n        ],\n        \"role\": \"model\"\n      },\n      \"finishReason\": \"STOP\",\n      \"index\": 0\n    }\n  ],\n  \"usageMetadata\": {\n    \"promptTokenCount\": 322,\n    \"candidatesTokenCount\": 34,\n    \"totalTokenCount\": 356,\n    \"promptTokensDetails\": [\n      {\n        \"modality\": \"TEXT\",\n        \"tokenCount\": 322\n      }\n    ],\n    \"serviceTier\": \"standard\"\n  },\n  \"modelVersion\": \"gemini-3.5-flash-lite\",\n  \"responseId\": \"3PMka4zFGr7Xg8UPpb6ZgAI\"\n}\n"
+}

@@ -1,0 +1,8 @@
+{
+  "model": "gemini-3.5-flash-lite",
+  "fingerprint": "a42899decf7243dd3c1da147f4f3a50707aab476431cceee6a8c60e0af9296e9",
+  "report_sha256": "d25a43e5b7c770fd984a5621e31d05d1c4da0488c3d4ba9274d419305aba6053",
+  "recorded_at": "2026-12-18T08:48:23Z",
+  "latency_ms": 590,
+  "response": "{\n  \"candidates\": [\n    {\n      \"content\": {\n        \"parts\": [\n          {\n            \"text\": \"{\\n  \\\"quoted_clause\\\": \\\"Crate 2 is the issue - fork went thru the side panel and the compressor inside has a cracked housing, leaking oil all over the crate.\\\",\\n  \\\"category\\\": \\\"damage\\\",\\n  \\\"confidence\\\": 1\\n}\",\n            \"thoughtSignature\": \"EqMBCqABAVjVB3upObVI61uloRwXsSno5H8Lg35bDC700uArxe+O/ht3FR5EmUw48xVQl5UYnR7sG+9ax7H5u66sUkUYdxYqWtUI5jG4eeapNyTRdNS+Gk/6Eyn8qy7xtJHKNyoid9/+alkliaAJR08zMatwhXP3SImyQrwIce88LeIi3FJY507qaMu03fDaaAls763J3G2yGyBAE9jp74yEln2KYw==\"\n          }\n        ],\n        \"role\": \"model\"\n      },\n      \"finishReason\": \"STOP\",\n      \"index\": 0\n    }\n  ],\n  \"usageMetadata\": {\n    \"promptTokenCount\": 362,\n    \"candidatesTokenCount\": 56,\n    \"totalTokenCount\": 418,\n    \"promptTokensDetails\": [\n      {\n        \"modality\": \"TEXT\",\n        \"tokenCount\": 362\n      }\n    ],\n    \"serviceTier\": \"standard\"\n  },\n  \"modelVersion\": \"gemini-3.5-flash-lite\",\n  \"responseId\": \"V_Mka-j2CKaQjuMPltSz2QM\"\n}\n"
+}

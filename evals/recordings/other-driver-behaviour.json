@@ -1,0 +1,8 @@
+{
+  "model": "gemini-3.5-flash-lite",
+  "fingerprint": "a42899decf7243dd3c1da147f4f3a50707aab476431cceee6a8c60e0af9296e9",
+  "report_sha256": "92661a63a0b23ffca95756f796ec3b50d7cedc85cbd8893556b0012dcba412d0",
+  "recorded_at": "2026-12-18T08:51:00Z",
+  "latency_ms": 3293,
+  "response": "{\n  \"candidates\": [\n    {\n      \"content\": {\n        \"parts\": [\n          {\n            \"text\": \"{\\n  \\\"quoted_clause\\\": \\\"Driver parked across the fire lane for an hour, smoked next to the propane cage and swore at our guard when she asked him to move.\\\",\\n  \\\"category\\\": \\\"other\\\",\\n  \\\"confidence\\\": 1.0\\n}\",\n            \"thoughtSignature\": \"EqQBCqEBAVjVB3uu7kf5ZTn5edXLFxAowRL7szggP3Dx/7K4GdYHe68v2adtSQ3GtDYxde3G/HNniPXGC7kkH9e84syusxbFcM7uaheU+Q9vjzFFvM0Ouc4yc2iPxnukV1BNb5U9ZAeEh0srd0llg4KHw0xie07VqltY11lYqqeAKh2rn1/1zgqsgzol0d0don81EAr0SM3OsdeCHT3KV79JS+bgtg0=\"\n          }\n        ],\n        \"role\": \"model\"\n      },\n      \"finishReason\": \"STOP\",\n      \"index\": 0\n    }\n  ],\n  \"usageMetadata\": {\n    \"promptTokenCount\": 341,\n    \"candidatesTokenCount\": 56,\n    \"totalTokenCount\": 397,\n    \"promptTokensDetails\": [\n      {\n        \"modality\": \"TEXT\",\n        \"tokenCount\": 341\n      }\n    ],\n    \"serviceTier\": \"standard\"\n  },\n  \"modelVersion\": \"gemini-3.5-flash-lite\",\n  \"responseId\": \"8fMka8mTHsfr4t4PxNOh8AU\"\n}\n"
+}

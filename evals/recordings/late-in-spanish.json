@@ -1,0 +1,8 @@
+{
+  "model": "gemini-3.5-flash-lite",
+  "fingerprint": "a42899decf7243dd3c1da147f4f3a50707aab476431cceee6a8c60e0af9296e9",
+  "report_sha256": "87fd9af801f43ef13d2f4573cf960c94e316552f1ca046249d842104efac18d8",
+  "recorded_at": "2026-12-18T08:49:37Z",
+  "latency_ms": 4410,
+  "response": "{\n  \"candidates\": [\n    {\n      \"content\": {\n        \"parts\": [\n          {\n            \"text\": \"{\\n  \\\"quoted_clause\\\": \\\"el camión llegó el viernes 23 cuando la entrega estaba acordada para el miércoles 21\\\",\\n  \\\"category\\\": \\\"late_delivery\\\",\\n  \\\"confidence\\\": 1.0\\n}\",\n            \"thoughtSignature\": \"EqQBCqEBAVjVB3tV5yP7oP0MP07aWc/EHeEJKD8/NUNsBHVPbQ5ULYLCY+KAAr6oR5uQ8wn1ZAxcYP05zR4uXCW69RoKpxD3b7bNCMUvxn6SCwYJStRDe1O06c97S/fjd1bCbIrtCnVGu9Te933QlzsRXOsGr2O8DaHQttAZfYo+Uev63uGmV5xlKODOO9WhnDP65aHvvmEb6tkEdfIcaidgX1/Ys/c=\"\n          }\n        ],\n        \"role\": \"model\"\n      },\n      \"finishReason\": \"STOP\",\n      \"index\": 0\n    }\n  ],\n  \"usageMetadata\": {\n    \"promptTokenCount\": 367,\n    \"candidatesTokenCount\": 52,\n    \"totalTokenCount\": 419,\n    \"promptTokensDetails\": [\n      {\n        \"modality\": \"TEXT\",\n        \"tokenCount\": 367\n      }\n    ],\n    \"serviceTier\": \"standard\"\n  },\n  \"modelVersion\": \"gemini-3.5-flash-lite\",\n  \"responseId\": \"nfMka8KTE4a_4t4PyM-HmAE\"\n}\n"
+}

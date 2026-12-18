@@ -1,0 +1,8 @@
+{
+  "model": "gemini-3.5-flash-lite",
+  "fingerprint": "a42899decf7243dd3c1da147f4f3a50707aab476431cceee6a8c60e0af9296e9",
+  "report_sha256": "9e1a93341c27ea9a6543332b8503ac3826811735edb1efd550c2da5f1601a7d6",
+  "recorded_at": "2026-12-18T08:49:30Z",
+  "latency_ms": 4309,
+  "response": "{\n  \"candidates\": [\n    {\n      \"content\": {\n        \"parts\": [\n          {\n            \"text\": \"{\\n  \\\"quoted_clause\\\": \\\"promised on the 4th, turned up on the 7th\\\",\\n  \\\"category\\\": \\\"late_delivery\\\",\\n  \\\"confidence\\\": 1.0\\n}\",\n            \"thoughtSignature\": \"EqQBCqEBAVjVB3tashpdnq3I4Q/gs9xs9j9Vof9RCvMSQ3LYLCjwgx18+dLaMUn6rIbGgShSowcxVmME+V24nLS2kz8SXKWl6J1EjCDYfmhMGkrdcqmqqXP5xmi4r7ZXW0GjapDUVTf6amsMwh23iurSNDubeqf/pts/NiG1ohNN2Yd25tRnkH/PsiMhGHK678FGssn3yoHXc7aSzRZ2Ry/1FC6hzQc=\"\n          }\n        ],\n        \"role\": \"model\"\n      },\n      \"finishReason\": \"STOP\",\n      \"index\": 0\n    }\n  ],\n  \"usageMetadata\": {\n    \"promptTokenCount\": 333,\n    \"candidatesTokenCount\": 45,\n    \"totalTokenCount\": 378,\n    \"promptTokensDetails\": [\n      {\n        \"modality\": \"TEXT\",\n        \"tokenCount\": 333\n      }\n    ],\n    \"serviceTier\": \"standard\"\n  },\n  \"modelVersion\": \"gemini-3.5-flash-lite\",\n  \"responseId\": \"lvMka4_LFN6Q694PtdW54Qw\"\n}\n"
+}

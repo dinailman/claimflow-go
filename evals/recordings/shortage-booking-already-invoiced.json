@@ -1,0 +1,8 @@
+{
+  "model": "gemini-3.5-flash-lite",
+  "fingerprint": "a42899decf7243dd3c1da147f4f3a50707aab476431cceee6a8c60e0af9296e9",
+  "report_sha256": "54f6dbaddd75ea0684f03fe9b36c93861bcacf9c0ebd7d0865b5dd56c8415f71",
+  "recorded_at": "2026-12-18T08:49:09Z",
+  "latency_ms": 4388,
+  "response": "{\n  \"candidates\": [\n    {\n      \"content\": {\n        \"parts\": [\n          {\n            \"text\": \"{\\n  \\\"quoted_clause\\\": \\\"reciept says 200 bags, we hve 188. thats 12 bags short\\\",\\n  \\\"category\\\": \\\"shortage\\\",\\n  \\\"confidence\\\": 1\\n}\",\n            \"thoughtSignature\": \"EqMBCqABAVjVB3vMCG50+uISIoRxD+giVkJSEApuuIpxYJ+4+wz8n9EEIF1+WmMXQtc1EmNtbDx2hx10J5vDoQftYrBQ0hKdYKWMvAkDvMYSGVLEjjAMfgTaP7AlK466wyX+4zhnrXccCR9ZVjfZvNjcNA1pAHZsJzvjywO1j9KrIKFuYbyYu/lCDAj1N7/OlROCxC1htajdPo44XFQoz+cRqcwS1w==\"\n          }\n        ],\n        \"role\": \"model\"\n      },\n      \"finishReason\": \"STOP\",\n      \"index\": 0\n    }\n  ],\n  \"usageMetadata\": {\n    \"promptTokenCount\": 345,\n    \"candidatesTokenCount\": 52,\n    \"totalTokenCount\": 397,\n    \"promptTokensDetails\": [\n      {\n        \"modality\": \"TEXT\",\n        \"tokenCount\": 345\n      }\n    ],\n    \"serviceTier\": \"standard\"\n  },\n  \"modelVersion\": \"gemini-3.5-flash-lite\",\n  \"responseId\": \"gfMka4mcDuOi694Py_7BgAs\"\n}\n"
+}

@@ -1,0 +1,8 @@
+{
+  "model": "gemini-3.5-flash-lite",
+  "fingerprint": "a42899decf7243dd3c1da147f4f3a50707aab476431cceee6a8c60e0af9296e9",
+  "report_sha256": "fa38d6cb5d495e95292cc1c944068b13f77f8ae743dc73ad879510293a019729",
+  "recorded_at": "2026-12-18T08:50:21Z",
+  "latency_ms": 5821,
+  "response": "{\n  \"candidates\": [\n    {\n      \"content\": {\n        \"parts\": [\n          {\n            \"text\": \"{\\n  \\\"quoted_clause\\\": \\\"got a 2nd bill on this booking, $210 \\\\\\\"redelivery fee\\\\\\\". there was no redelivery.\\\",\\n  \\\"category\\\": \\\"unauthorized_charge\\\",\\n  \\\"confidence\\\": 1\\n}\",\n            \"thoughtSignature\": \"EqQBCqEBAVjVB3s42sLgICZQocZEyT1sNepRu7LtRzOyrP+d58H/pLqwY/muxT09H4SQkT1WR8NEU9ba5aIpXbsE7EgzO42mGJpBOJMqraoUAbu0BEQDi6uUtQ5EUqGR8flCfwsp8gY3QFFhcaG3l9LRAXlMGvdc7i0BFarfYB7VW+CKpR3cDNN0V+NisjVd9EM8Eh52/aLRfyffy52+gQ29K9V/QIU=\"\n          }\n        ],\n        \"role\": \"model\"\n      },\n      \"finishReason\": \"STOP\",\n      \"index\": 0\n    }\n  ],\n  \"usageMetadata\": {\n    \"promptTokenCount\": 351,\n    \"candidatesTokenCount\": 54,\n    \"totalTokenCount\": 405,\n    \"promptTokensDetails\": [\n      {\n        \"modality\": \"TEXT\",\n        \"tokenCount\": 351\n      }\n    ],\n    \"serviceTier\": \"standard\"\n  },\n  \"modelVersion\": \"gemini-3.5-flash-lite\",\n  \"responseId\": \"x_Mka4v9GZTkg8UP0_HVUA\"\n}\n"
+}

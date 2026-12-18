@@ -1,0 +1,8 @@
+{
+  "model": "gemini-3.5-flash-lite",
+  "fingerprint": "a42899decf7243dd3c1da147f4f3a50707aab476431cceee6a8c60e0af9296e9",
+  "report_sha256": "4b047bf4390eb1e5c57bb9585e358ea0c2bd231926031bb82855281bb5c9d3c2",
+  "recorded_at": "2026-12-18T08:49:14Z",
+  "latency_ms": 2114,
+  "response": "{\n  \"candidates\": [\n    {\n      \"content\": {\n        \"parts\": [\n          {\n            \"text\": \"{\\n  \\\"quoted_clause\\\": \\\"driver checked in at the guard shack 1542\\\",\\n  \\\"category\\\": \\\"late_delivery\\\",\\n  \\\"confidence\\\": 0.95\\n}\",\n            \"thoughtSignature\": \"EqMBCqABAVjVB3ue9dukyJ08xd/vi2mc4HicZxGg0OqDuXDK0PgSa0kcfNwqLciCBCSn6m2zdBH/k69icgWPfgdA7I9HajNnX+8V7unmWWDEJYd4GFSf3ECfHg32XzYod5+M/qSqkOREO2MKl+BW66gCXtyJghFDbpHRayd29CJpkG8M4PZGpMyFg1AsuIVF8Tv8/1X7GE07nH6DnTqoXtyzBIipJg==\"\n          }\n        ],\n        \"role\": \"model\"\n      },\n      \"finishReason\": \"STOP\",\n      \"index\": 0\n    }\n  ],\n  \"usageMetadata\": {\n    \"promptTokenCount\": 341,\n    \"candidatesTokenCount\": 44,\n    \"totalTokenCount\": 385,\n    \"promptTokensDetails\": [\n      {\n        \"modality\": \"TEXT\",\n        \"tokenCount\": 341\n      }\n    ],\n    \"serviceTier\": \"standard\"\n  },\n  \"modelVersion\": \"gemini-3.5-flash-lite\",\n  \"responseId\": \"iPMka-qYD6S60r4P77GikAM\"\n}\n"
+}

@@ -1,0 +1,8 @@
+{
+  "model": "gemini-3.5-flash-lite",
+  "fingerprint": "a42899decf7243dd3c1da147f4f3a50707aab476431cceee6a8c60e0af9296e9",
+  "report_sha256": "c83c593f7d6dfe0a4dff5e4626840a68b04948d9228c3133d8d570572dda6037",
+  "recorded_at": "2026-12-18T08:48:18Z",
+  "latency_ms": 2132,
+  "response": "{\n  \"candidates\": [\n    {\n      \"content\": {\n        \"parts\": [\n          {\n            \"text\": \"{\\n  \\\"quoted_clause\\\": \\\"bottom two layers on pallets 5, 6 and 9 are soaked thru, its paper towel so its all garbage now\\\",\\n  \\\"category\\\": \\\"damage\\\",\\n  \\\"confidence\\\": 1.0\\n}\",\n            \"thoughtSignature\": \"EqMBCqABAVjVB3trxotfP0X9irJNMR/4ZyRL0UtuFBij6ezuHbLO5y46fzRTPnqpInVs4t6wu+0i5qj00Pu+SSLowGMq6tqsyOqOzr5WjkY16Mf1tBKG2b5eJIzcNmpiO1Tmiuh6qtUy4KDBkmLBceBWWK3THMWUhYl2owqpxXc3JZC87culo1QxXGkEed+CeH986BnUPYC2gz0gszBh8tMq1pZCxA==\"\n          }\n        ],\n        \"role\": \"model\"\n      },\n      \"finishReason\": \"STOP\",\n      \"index\": 0\n    }\n  ],\n  \"usageMetadata\": {\n    \"promptTokenCount\": 385,\n    \"candidatesTokenCount\": 54,\n    \"totalTokenCount\": 439,\n    \"promptTokensDetails\": [\n      {\n        \"modality\": \"TEXT\",\n        \"tokenCount\": 385\n      }\n    ],\n    \"serviceTier\": \"standard\"\n  },\n  \"modelVersion\": \"gemini-3.5-flash-lite\",\n  \"responseId\": \"UPMka4rMB6OR694PyKbTMA\"\n}\n"
+}

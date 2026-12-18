@@ -1,0 +1,8 @@
+{
+  "model": "gemini-3.5-flash-lite",
+  "fingerprint": "a42899decf7243dd3c1da147f4f3a50707aab476431cceee6a8c60e0af9296e9",
+  "report_sha256": "7895ae297fe7928b6a5782dd93f6752b4fd403dc0d941dfef9d5bc654a347b5e",
+  "recorded_at": "2026-12-18T08:50:30Z",
+  "latency_ms": 619,
+  "response": "{\n  \"candidates\": [\n    {\n      \"content\": {\n        \"parts\": [\n          {\n            \"text\": \"{\\n  \\\"quoted_clause\\\": \\\"All good on this one.\\\",\\n  \\\"category\\\": \\\"other\\\",\\n  \\\"confidence\\\": 1.0\\n}\",\n            \"thoughtSignature\": \"EqQBCqEBAVjVB3v/RjI42Vd/damWKJsKBpYhkpzG204pLbc2lsgH734y3Fv8Zw7U8FqWJCHBA8UXnJg1AHXzJhqdERCpvYe5lJiXl8PCMv5brS1mbeTnadaGh69UEK354oEeI4Lz+Fun3aZuDc8VjUkSX87ltSvkb0Lg2mv+j0hxKSkCNgtqT1vCZ9SZ7j7t/45nKd0UC18QSkZT9j0lqFBncHpGkxs=\"\n          }\n        ],\n        \"role\": \"model\"\n      },\n      \"finishReason\": \"STOP\",\n      \"index\": 0\n    }\n  ],\n  \"usageMetadata\": {\n    \"promptTokenCount\": 355,\n    \"candidatesTokenCount\": 34,\n    \"totalTokenCount\": 389,\n    \"promptTokensDetails\": [\n      {\n        \"modality\": \"TEXT\",\n        \"tokenCount\": 355\n      }\n    ],\n    \"serviceTier\": \"standard\"\n  },\n  \"modelVersion\": \"gemini-3.5-flash-lite\",\n  \"responseId\": \"1fMka6TBGu6uz7sP3c-H-Q4\"\n}\n"
+}

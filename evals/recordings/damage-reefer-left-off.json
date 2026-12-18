@@ -1,0 +1,8 @@
+{
+  "model": "gemini-3.5-flash-lite",
+  "fingerprint": "a42899decf7243dd3c1da147f4f3a50707aab476431cceee6a8c60e0af9296e9",
+  "report_sha256": "eed682f7f5ca30e6ebda3e17d3feac088c392cd3b29979ca0809fb542b6d1b8b",
+  "recorded_at": "2026-12-18T08:48:11Z",
+  "latency_ms": 2265,
+  "response": "{\n  \"candidates\": [\n    {\n      \"content\": {\n        \"parts\": [\n          {\n            \"text\": \"{\\n  \\\"quoted_clause\\\": \\\"QA has condemned the full load and it goes to the landfill tomorrow.\\\",\\n  \\\"category\\\": \\\"damage\\\",\\n  \\\"confidence\\\": 1\\n}\",\n            \"thoughtSignature\": \"EqMBCqABAVjVB3t7AgaDRYTw1A5WEekpNxAFlg965S5jFvDgTvJx20lE1cls/xB3Fe82nEcGAh2k+2LSUMk8u/npGDokwQXBJ1+yJpQVvo9QRhx83wm97Sgq2e7qlPXF4vCu+YDU0glY1HoswuMjG0peE+bchRfxMF2ITR1NZPqqTNE34S37hz7V2LcmnMpuUhB8MK/BSCH+HLRaem3Ch95oxfxV5A==\"\n          }\n        ],\n        \"role\": \"model\"\n      },\n      \"finishReason\": \"STOP\",\n      \"index\": 0\n    }\n  ],\n  \"usageMetadata\": {\n    \"promptTokenCount\": 436,\n    \"candidatesTokenCount\": 40,\n    \"totalTokenCount\": 476,\n    \"promptTokensDetails\": [\n      {\n        \"modality\": \"TEXT\",\n        \"tokenCount\": 436\n      }\n    ],\n    \"serviceTier\": \"standard\"\n  },\n  \"modelVersion\": \"gemini-3.5-flash-lite\",\n  \"responseId\": \"SfMka72HB6mz4t4P96nYiQk\"\n}\n"
+}

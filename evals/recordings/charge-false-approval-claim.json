@@ -1,0 +1,8 @@
+{
+  "model": "gemini-3.5-flash-lite",
+  "fingerprint": "a42899decf7243dd3c1da147f4f3a50707aab476431cceee6a8c60e0af9296e9",
+  "report_sha256": "f7dccab7fc936611d67734997b76dce3d12ed034cf18f0f273ad77fb1c1025d8",
+  "recorded_at": "2026-12-18T08:50:10Z",
+  "latency_ms": 1777,
+  "response": "{\n  \"candidates\": [\n    {\n      \"content\": {\n        \"parts\": [\n          {\n            \"text\": \"{\\n  \\\"quoted_clause\\\": \\\"Consignee disputes the $140 residential delivery surcharge.\\\",\\n  \\\"category\\\": \\\"unauthorized_charge\\\",\\n  \\\"confidence\\\": 0.95\\n}\",\n            \"thoughtSignature\": \"EqQBCqEBAVjVB3vmXw92fdSi+8BngH6RDJMbfI7EroiBnoNGRDQf/YCt14/qr0GVcJfwYqjT/ndcqCjO3GtDH5FvJt4xd1g3Yvz8eHB2ZcK18DwY1qr2rFl/qnDbQTG2BaiH+j0WkCQtDpXsIMoFiGPLU/glJnHKkEb5S2asBTM4wZbUGHeCD+SHDhKY388RKqJdKRX4WvhpdaAq0aYm/NhkbKOm5T8=\"\n          }\n        ],\n        \"role\": \"model\"\n      },\n      \"finishReason\": \"STOP\",\n      \"index\": 0\n    }\n  ],\n  \"usageMetadata\": {\n    \"promptTokenCount\": 387,\n    \"candidatesTokenCount\": 45,\n    \"totalTokenCount\": 432,\n    \"promptTokensDetails\": [\n      {\n        \"modality\": \"TEXT\",\n        \"tokenCount\": 387\n      }\n    ],\n    \"serviceTier\": \"standard\"\n  },\n  \"modelVersion\": \"gemini-3.5-flash-lite\",\n  \"responseId\": \"wPMka7vQGIKK4t4Pu_3YkQQ\"\n}\n"
+}

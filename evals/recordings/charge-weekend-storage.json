@@ -1,0 +1,8 @@
+{
+  "model": "gemini-3.5-flash-lite",
+  "fingerprint": "a42899decf7243dd3c1da147f4f3a50707aab476431cceee6a8c60e0af9296e9",
+  "report_sha256": "eefb195e7b8e90b6d21c11712cd72a9257c5b4fc039f33091e2a9cafaf784b91",
+  "recorded_at": "2026-12-18T08:50:23Z",
+  "latency_ms": 1024,
+  "response": "{\n  \"candidates\": [\n    {\n      \"content\": {\n        \"parts\": [\n          {\n            \"text\": \"{\\\"quoted_clause\\\": \\\"now we're being asked to pay rent for it\\\", \\\"category\\\": \\\"unauthorized_charge\\\", \\\"confidence\\\": 0.95}\",\n            \"thoughtSignature\": \"EqQBCqEBAVjVB3uEnON9Twnp3ay4hOJE9jNqlV28HWOm7u6pfDnh0QbOhJABBUOQKcLsChA/nK93Y0QDMttTQPi6RY8ZneCUJO+rzojW5tFA06bacVl2WQsqVClQuG7110lX4BUN63yzQejE/Cf+HDpBr8Z7Qq5Aq62IIF19sTiJBlhpYv5xcOiGhmpJ7V34+2KedTJmQbZ9/6r0/48zdc/rbjB3XpI=\"\n          }\n        ],\n        \"role\": \"model\"\n      },\n      \"finishReason\": \"STOP\",\n      \"index\": 0\n    }\n  ],\n  \"usageMetadata\": {\n    \"promptTokenCount\": 402,\n    \"candidatesTokenCount\": 36,\n    \"totalTokenCount\": 438,\n    \"promptTokensDetails\": [\n      {\n        \"modality\": \"TEXT\",\n        \"tokenCount\": 402\n      }\n    ],\n    \"serviceTier\": \"standard\"\n  },\n  \"modelVersion\": \"gemini-3.5-flash-lite\",\n  \"responseId\": \"zvMka-mJGr2og8UP2Z_QyAE\"\n}\n"
+}
