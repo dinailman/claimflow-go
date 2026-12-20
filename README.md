@@ -79,3 +79,14 @@ A quote counts as right if it is in the report and contains one of the phrases t
 To tune the prompt, use the [10 practice cases](evals/practice.json) with `go run ./cmd/evals live -practice`, never the scored ones. Synthetic cases in this number are a small sample: they show what the model gets wrong, not how often it would in real use.
 
 All carriers, bookings and invoices are synthetic.
+
+## Deploy
+
+The public demo runs on Render (the Go service, from [render.yaml](render.yaml)) with PostgreSQL on Neon, both in Singapore. To set it up from scratch, run the wizard in your own terminal:
+
+```bash
+bash scripts/deploy-wizard.sh
+```
+
+It walks through creating the Neon project, the restricted `claimflow_app` account, migrations and seed data, the GitHub push and the Render service, then checks the live site. Secrets are kept in `~/.config/claimflow/deploy.env`, never in the repository. The running service only ever gets the restricted account; migrations and seeding use the owner connection from your machine.
+
