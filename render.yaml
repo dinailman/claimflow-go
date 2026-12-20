@@ -1,0 +1,27 @@
+# Render Blueprint for the public demo. Secrets are entered in the Render dashboard,
+# never here. See docs/deploy.md.
+services:
+  - type: web
+    name: claimflow
+    runtime: docker
+    plan: free
+    region: singapore # fixed once created; Neon runs in aws-ap-southeast-1 to match
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /healthz # answers without touching the database
+    autoDeployTrigger: commit
+    # Render waits this long after SIGTERM before killing the process. It must exceed
+    # SHUTDOWN_TIMEOUT, so that triage in progress can finish or be released.
+    maxShutdownDelaySeconds: 30
+    envVars:
+      - key: DATABASE_URL # the restricted claimflow_app role, direct (not pooled) host
+        sync: false
+      - key: PORT
+        value: "10000"
+      - key: SHUTDOWN_TIMEOUT
+        value: 20s
+      - key: LOG_LEVEL
+        value: info
+      # The stand-in extractor until the public demo mode exists (ticket 10). No API
+      # key is online meanwhile.
+      - key: EXTRACTOR
+        value: fake

@@ -53,10 +53,12 @@ func Migrate(ctx context.Context, ownerURL, appURL string) error {
 	}
 	if _, err := tx.ExecContext(ctx, `DO $$
 BEGIN
+    -- Created with its password in one statement: Neon refuses a role without one.
     IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'claimflow_app') THEN
-        CREATE ROLE claimflow_app;
+        EXECUTE format('CREATE ROLE claimflow_app LOGIN PASSWORD %L', current_setting('claimflow.app_password'));
+    ELSE
+        EXECUTE format('ALTER ROLE claimflow_app LOGIN PASSWORD %L', current_setting('claimflow.app_password'));
     END IF;
-    EXECUTE format('ALTER ROLE claimflow_app LOGIN PASSWORD %L', current_setting('claimflow.app_password'));
 END $$`); err != nil {
 		return fmt.Errorf("create app role: %w", err)
 	}
