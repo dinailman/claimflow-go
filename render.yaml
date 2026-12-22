@@ -34,6 +34,8 @@ services:
         value: demo
       - key: DEMO_REVIEWER_PASSWORD
         sync: false
-      # Leave CLIENT_IP_HEADER unset until GET /v1/whoami shows that a forged
-      # CF-Connecting-IP or X-Forwarded-For does not change what it returns. Until then
-      # every visitor counts as the proxy and shares one hourly limit.
+      # The visitor's address, set by Cloudflare in front of Render. Checked on the live
+      # site with GET /v1/whoami: Cloudflare refuses requests that send their own, while a
+      # forged X-Forwarded-For arrives first in its list, so that header is never trusted.
+      - key: CLIENT_IP_HEADER
+        value: CF-Connecting-IP

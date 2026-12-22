@@ -4,7 +4,7 @@
 
 **Blocked by:** 03, 10
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Needs from the user:** Render, Neon and GitHub accounts, and approval before pushing or deploying.
 
@@ -21,3 +21,7 @@
 - [ ] The README states the trade-offs: workers in the web process, recorded demo responses, possible repeated LLM calls after a crash, and an audit log that is append-only but not tamper-proof
 - [ ] The technical requirements document matches what was built
 - [ ] The portfolio index links to the project
+
+## Comments
+
+- 2026-12-22: live at https://claimflow-go.onrender.com and checked end to end: samples, demo login, a decision, custom submissions refused, the visitor address (CF-Connecting-IP cannot be forged; X-Forwarded-For can), and that the service and database sleep when idle.

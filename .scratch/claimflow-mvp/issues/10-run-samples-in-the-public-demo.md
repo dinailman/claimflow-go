@@ -4,7 +4,7 @@
 
 **Blocked by:** 08, 09
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [ ] The landing page offers samples for a clean invoice, duplicate, overcharge, damage, conflicting evidence and LLM failure
 - [ ] Each sample gives the same result however often it is run
