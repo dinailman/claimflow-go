@@ -48,29 +48,53 @@ func NewReplayer(recordings []Recording, simulatedTimeouts []string) *Replayer {
 
 // Extract returns the recorded answer, or an error that no retry can fix.
 func (r *Replayer) Extract(ctx context.Context, req Request) (triage.Claims, error) {
-	key := reportHash(req.Report)
+	claims, call, err := r.read(req.Report)
+	if call != nil {
+		r.record(ctx, req, *call)
+	}
+	return claims, err
+}
+
+// Check reports whether the report would be read from a recorded answer. A report with a
+// simulated timeout passes: that is how it is meant to end.
+func (r *Replayer) Check(report string) error {
+	if r.timeouts[reportHash(report)] {
+		return nil
+	}
+	_, _, err := r.read(report)
+	return err
+}
+
+// Recording is the recording that answers the report, if there is one.
+func (r *Replayer) Recording(report string) (Recording, bool) {
+	rec, ok := r.recordings[reportHash(report)]
+	return rec, ok
+}
+
+// read returns what a call about the report would be recorded as, or nil if no call was
+// replayed.
+func (r *Replayer) read(report string) (triage.Claims, *store.LLMCall, error) {
+	key := reportHash(report)
 	if r.timeouts[key] {
 		failure := &Failure{outcome: timedOut, simulated: true}
-		r.record(ctx, req, store.LLMCall{
+		return triage.Claims{}, &store.LLMCall{
 			Provider: providerSimulated, Outcome: string(failure.outcome), LatencyMS: int(simulatedTimeoutLatency.Milliseconds()),
-		})
-		return triage.Claims{}, backoff.Permanent(failure)
+		}, backoff.Permanent(failure)
 	}
 	rec, ok := r.recordings[key]
 	if !ok {
-		return triage.Claims{}, backoff.Permanent(errors.New("the demo has no recorded answer for this report"))
+		return triage.Claims{}, nil, backoff.Permanent(errors.New("the demo has no recorded answer for this report"))
 	}
-	claims, call, err := rec.Replay(rec.Model, req.Report)
+	claims, call, err := rec.Replay(rec.Model, report)
 	if _, isFailure := errors.AsType[*Failure](err); err != nil && !isFailure {
-		return triage.Claims{}, backoff.Permanent(err) // stale or damaged, so no call was replayed
+		return triage.Claims{}, nil, backoff.Permanent(err) // stale or damaged, so no call was replayed
 	}
 	recordedAt := rec.RecordedAt
-	r.record(ctx, req, store.LLMCall{
+	return claims, &store.LLMCall{
 		Provider: providerRecorded, Model: rec.Model, Outcome: call.Outcome,
 		InputTokens: call.InputTokens, OutputTokens: call.OutputTokens, CostMicroUSD: call.CostMicroUSD,
 		LatencyMS: int(call.Latency.Milliseconds()), RecordedAt: &recordedAt,
-	})
-	return claims, err
+	}, err
 }
 
 // record is best effort: the answer is good even if the usage table misses a row.

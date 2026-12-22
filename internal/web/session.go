@@ -7,11 +7,14 @@ import (
 	"unicode"
 
 	"github.com/dinailman/claimflow-go/internal/auth"
+	"github.com/dinailman/claimflow-go/internal/demo"
 )
 
 type loginView struct {
 	Layout
 	Username, Next, Problem string
+	// Demo is nil outside demo mode.
+	Demo *demo.Demo
 }
 
 // safeNext keeps the login from becoming a way to send a reviewer to another site: only
@@ -30,7 +33,7 @@ func (p *Pages) loginPage(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, safeNext(r.URL.Query().Get("next")), http.StatusSeeOther)
 		return
 	}
-	p.render(w, http.StatusOK, "login", "", loginView{Layout: p.layout(r, "Log in"), Next: safeNext(r.URL.Query().Get("next"))})
+	p.render(w, http.StatusOK, "login", "", loginView{Layout: p.layout(r, "Log in"), Next: safeNext(r.URL.Query().Get("next")), Demo: p.demo})
 }
 
 func (p *Pages) logIn(w http.ResponseWriter, r *http.Request) {
@@ -38,7 +41,7 @@ func (p *Pages) logIn(w http.ResponseWriter, r *http.Request) {
 		p.problem(w, r, http.StatusBadRequest, "Bad request", "The form could not be read.")
 		return
 	}
-	v := loginView{Layout: p.layout(r, "Log in"), Username: r.PostFormValue("username"), Next: safeNext(r.PostFormValue("next"))}
+	v := loginView{Layout: p.layout(r, "Log in"), Username: r.PostFormValue("username"), Next: safeNext(r.PostFormValue("next")), Demo: p.demo}
 	_, err := p.auth.LogIn(w, r, v.Username, r.PostFormValue("password"))
 	if tooMany, ok := errors.AsType[auth.TooManyAttemptsError](err); ok {
 		w.Header().Set("Retry-After", tooMany.RetryAfterHeader())

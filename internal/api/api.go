@@ -11,6 +11,7 @@ import (
 	"reflect"
 
 	"github.com/dinailman/claimflow-go/internal/auth"
+	"github.com/dinailman/claimflow-go/internal/demo"
 	"github.com/dinailman/claimflow-go/internal/store"
 	"github.com/dinailman/claimflow-go/internal/web"
 )
@@ -27,6 +28,11 @@ type API struct {
 	Auth  *auth.Auth
 	// MaxReportChars is the longest exception report a submission may carry.
 	MaxReportChars int
+	// ClientIPHeader is the proxy header that names the client, as in ratelimit.ClientKey.
+	ClientIPHeader string
+	// Demo is nil unless this is the public demo. In demo mode visitors run samples and
+	// cannot submit invoices, and a decision's reason must be one of a fixed list.
+	Demo *demo.Demo
 }
 
 // Handler routes every endpoint. Handlers live in a file per feature.
@@ -43,8 +49,13 @@ func (a *API) Handler() http.Handler {
 	mux.HandleFunc("POST /v1/login", a.logIn)
 	mux.HandleFunc("POST /v1/logout", a.logOut)
 	mux.HandleFunc("POST /v1/cases/{id}/decision", a.decideCase)
+	mux.HandleFunc("GET /v1/whoami", a.whoami)
+	if a.Demo != nil {
+		mux.HandleFunc("GET /v1/samples", a.listSamples)
+		mux.HandleFunc("POST /v1/samples/{id}", a.runSample)
+	}
 	// The pages change things too, so they sit behind the same cross-site protection.
-	web.New(a.Store, a.Auth, a.Log).Routes(mux)
+	web.New(a.Store, a.Auth, a.Log, a.Demo, a.ClientIPHeader).Routes(mux)
 
 	// Browsers attach the session cookie to requests that other sites make, so those are
 	// refused. Clients that are not browsers send no origin and are unaffected.

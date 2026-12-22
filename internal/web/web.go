@@ -12,6 +12,7 @@ import (
 	"net/http"
 
 	"github.com/dinailman/claimflow-go/internal/auth"
+	"github.com/dinailman/claimflow-go/internal/demo"
 	"github.com/dinailman/claimflow-go/internal/store"
 )
 
@@ -29,12 +30,16 @@ type Pages struct {
 	auth  *auth.Auth
 	log   *slog.Logger
 	pages map[string]*template.Template
+	// demo is nil unless this is the public demo.
+	demo           *demo.Demo
+	clientIPHeader string
 }
 
 // New parses the embedded templates, so a broken template stops the service at start-up
-// instead of failing on a request.
-func New(st *store.Store, a *auth.Auth, log *slog.Logger) *Pages {
-	p := &Pages{store: st, auth: a, log: log, pages: map[string]*template.Template{}}
+// instead of failing on a request. d is nil outside demo mode; clientIPHeader is as in
+// ratelimit.ClientKey.
+func New(st *store.Store, a *auth.Auth, log *slog.Logger, d *demo.Demo, clientIPHeader string) *Pages {
+	p := &Pages{store: st, auth: a, log: log, demo: d, clientIPHeader: clientIPHeader, pages: map[string]*template.Template{}}
 	for _, name := range []string{"index", "case", "login", "error"} {
 		p.pages[name] = template.Must(template.New(name+".html").Funcs(funcs).
 			ParseFS(files, "templates/base.html", "templates/"+name+".html"))
@@ -59,6 +64,9 @@ func (p *Pages) Routes(mux *http.ServeMux) {
 	mux.Handle("GET /cases/{id}", secure(p.casePage))
 	mux.Handle("GET /cases/{id}/live", secure(p.caseFragment))
 	mux.Handle("POST /cases/{id}/decision", secure(p.decide))
+	if p.demo != nil {
+		mux.Handle("POST /samples/{id}", secure(p.runSample))
+	}
 	mux.Handle("GET /login", secure(p.loginPage))
 	mux.Handle("POST /login", secure(p.logIn))
 	mux.Handle("POST /logout", secure(p.logOut))

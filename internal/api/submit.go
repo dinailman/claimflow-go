@@ -39,6 +39,12 @@ type submitResponse struct {
 }
 
 func (a *API) submitCase(w http.ResponseWriter, r *http.Request) {
+	if a.Demo != nil {
+		a.writeJSON(w, http.StatusForbidden, errorBody{
+			Error: "The public demo only runs its samples, so that it stays free and safe. Submitting your own invoices works when you run ClaimFlow locally: see the README.",
+		})
+		return
+	}
 	key := r.Header.Get("Idempotency-Key")
 	if problem := keyProblem(key); problem != "" {
 		a.writeJSON(w, http.StatusBadRequest, errorBody{

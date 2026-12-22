@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/dinailman/claimflow-go/internal/demo"
 	"github.com/dinailman/claimflow-go/internal/store"
 	"github.com/dinailman/claimflow-go/internal/triage"
 )
@@ -26,6 +27,7 @@ var funcs = template.FuncMap{
 	"actor":          actorLabel,
 	"difference":     difference,
 	"outcome":        outcomeLabel,
+	"callLabel":      callLabel,
 	"maxReason":      func() int { return store.MaxReasonLength },
 }
 
@@ -198,3 +200,15 @@ func difference(cents int64) string {
 }
 
 func outcomeLabel(o string) string { return strings.ReplaceAll(o, "_", " ") }
+
+// callLabel says what answered a request in the usage table. A replayed or simulated
+// answer is never presented as a live call.
+func callLabel(c store.LLMCall) string {
+	switch {
+	case c.Provider == "recorded" && c.RecordedAt != nil:
+		return "Replayed, " + demo.RecordedLabel(c.Model, *c.RecordedAt)
+	case c.Provider == "simulated":
+		return "Simulated, no model was asked"
+	}
+	return c.Provider + " " + c.Model
+}

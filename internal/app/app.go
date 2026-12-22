@@ -16,6 +16,7 @@ import (
 	"github.com/dinailman/claimflow-go/internal/api"
 	"github.com/dinailman/claimflow-go/internal/auth"
 	"github.com/dinailman/claimflow-go/internal/config"
+	"github.com/dinailman/claimflow-go/internal/demo"
 	"github.com/dinailman/claimflow-go/internal/extraction"
 	"github.com/dinailman/claimflow-go/internal/store"
 	"github.com/dinailman/claimflow-go/internal/triage"
@@ -36,12 +37,25 @@ func Serve(ctx context.Context, cfg config.Server, log *slog.Logger, ln net.List
 	}
 
 	st := store.New(db)
-	extractor, err := configuredExtractor(cfg, st, log)
-	if err != nil {
+	// The workers are made after the extractor, and the demo needs both to wake them.
+	var workers *worker.Pool
+	var public *demo.Demo
+	var extractor extraction.Extractor
+	if cfg.DemoMode {
+		public, err = demo.New(demo.Config{
+			SamplesPerHour: cfg.DemoSamplesPerHour, SamplesPerDay: cfg.DemoSamplesPerDay,
+			Username: cfg.DemoReviewerUsername, Password: cfg.DemoReviewerPassword,
+		}, st, func() { workers.Wake() }, log)
+		if err != nil {
+			return fmt.Errorf("demo mode: %w", err)
+		}
+		extractor = public.Extractor()
+		log.Info("demo mode: reports are read from recordings and no model is called", "extractor_setting_ignored", cfg.Extractor)
+	} else if extractor, err = configuredExtractor(cfg, st, log); err != nil {
 		return err
 	}
 	rules := triage.Rules{OverchargeToleranceBPS: int64(cfg.OverchargeToleranceBPS)}
-	workers := worker.NewPool(st, log, worker.Config{
+	workers = worker.NewPool(st, log, worker.Config{
 		Workers: cfg.TriageWorkers, Lease: cfg.TriageLease,
 		MaxAttempts: cfg.TriageMaxAttempts, RetryDelay: cfg.TriageRetryDelay, Shutdown: cfg.ShutdownTimeout,
 	}, rules, extractor)
@@ -62,6 +76,8 @@ func Serve(ctx context.Context, cfg config.Server, log *slog.Logger, ln net.List
 			Store: st, Wake: workers.Wake, Log: log,
 			MaxReportChars: cfg.ReportMaxChars,
 			Auth:           auth.New(st, cfg.ClientIPHeader),
+			ClientIPHeader: cfg.ClientIPHeader,
+			Demo:           public,
 		}).Handler(),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       15 * time.Second,

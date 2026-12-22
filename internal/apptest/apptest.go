@@ -267,3 +267,14 @@ func (a *App) WaitForTriage(id string) Case {
 		time.Sleep(20 * time.Millisecond)
 	}
 }
+
+// RunSample starts a demo sample and returns the HTTP status and, if it was accepted, the
+// case ID. header can carry a client's forged addresses.
+func (a *App) RunSample(id string, header http.Header) (status int, caseID string) {
+	a.t.Helper()
+	var out struct {
+		ID string `json:"id"`
+	}
+	status = a.Call("POST", "/v1/samples/"+id, header, nil, &out)
+	return status, out.ID
+}

@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/dinailman/claimflow-go/internal/auth"
+	"github.com/dinailman/claimflow-go/internal/demo"
 	"github.com/dinailman/claimflow-go/internal/store"
 	"github.com/dinailman/claimflow-go/internal/triage"
 )
@@ -18,6 +19,8 @@ type listView struct {
 	// Polling is true while any listed case is still being triaged. Once none is, the
 	// fragment carries no polling attribute, so the browser stops asking.
 	Polling bool
+	// Demo is nil outside demo mode.
+	Demo *demo.Demo
 }
 
 func (p *Pages) listView(r *http.Request) (listView, error) {
@@ -27,6 +30,7 @@ func (p *Pages) listView(r *http.Request) (listView, error) {
 	}
 	return listView{
 		Layout:  p.layout(r, "Cases"),
+		Demo:    p.demo,
 		Cases:   cases,
 		Polling: slices.ContainsFunc(cases, func(c store.Case) bool { return inProgress(c.Status) }),
 	}, nil
@@ -62,6 +66,11 @@ type caseView struct {
 	Calls   []store.LLMCall
 	// CostMicroUSD totals the estimated cost of Calls.
 	CostMicroUSD int64
+	// Source says where a replayed or simulated extraction came from. It is empty for a
+	// live one.
+	Source string
+	// Reasons is the fixed list to choose a reason from, or nil when free text is allowed.
+	Reasons []string
 	// Decided is set once a reviewer has decided, from the audit history.
 	Decided *decidedView
 	Form    formView
@@ -115,6 +124,12 @@ func (p *Pages) buildCase(r *http.Request, id string, form formView) (caseView, 
 	}
 	for _, call := range calls {
 		v.CostMicroUSD += call.CostMicroUSD
+		if call.Provider == "recorded" || call.Provider == "simulated" {
+			v.Source = callLabel(call)
+		}
+	}
+	if p.demo != nil {
+		v.Reasons = demo.Reasons
 	}
 	if i := slices.IndexFunc(c.AuditHistory, func(e store.AuditEvent) bool { return e.Kind == "decided" }); i >= 0 {
 		e := c.AuditHistory[i]
@@ -168,7 +183,10 @@ func (p *Pages) decide(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	form := formView{Reason: r.PostFormValue("reason"), Problems: map[string]string{}}
-	_, err = p.store.Decide(r.Context(), id, reviewer, store.Decision(r.PostFormValue("decision")), form.Reason)
+	err = p.demo.CheckReason(form.Reason)
+	if err == nil {
+		_, err = p.store.Decide(r.Context(), id, reviewer, store.Decision(r.PostFormValue("decision")), form.Reason)
+	}
 
 	status := http.StatusOK
 	alreadyDecided := errors.Is(err, store.ErrAlreadyDecided)
