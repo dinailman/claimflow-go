@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -294,6 +295,34 @@ func TestWhoAmIShowsWhichAddressTheLimitsCount(t *testing.T) {
 	}
 	if got := whoami(proxied, nil); got != "127.0.0.1" {
 		t.Errorf("want the connection when the header is missing, got %q", got)
+	}
+}
+
+// On a hosted site the owner cannot see which address headers the proxies pass on, so
+// whoami also shows the caller the ones their own request arrived with.
+func TestWhoAmIShowsTheCallersOwnAddressHeaders(t *testing.T) {
+	app := apptest.Start(t, nil)
+	var out struct {
+		Client  string
+		Headers map[string][]string
+	}
+	header := http.Header{
+		"Cf-Connecting-Ip": {"198.51.100.7"},
+		"X-Forwarded-For":  {"203.0.113.9, 10.0.0.1", "10.0.0.2"},
+		"Cookie":           {"claimflow_session=secret"},
+	}
+	if status := app.Call("GET", "/v1/whoami", header, nil, &out); status != http.StatusOK {
+		t.Fatalf("want 200, got %d", status)
+	}
+	want := map[string][]string{
+		"CF-Connecting-IP": {"198.51.100.7"},
+		"X-Forwarded-For":  {"203.0.113.9, 10.0.0.1", "10.0.0.2"},
+	}
+	if !reflect.DeepEqual(out.Headers, want) {
+		t.Errorf("want only the address headers that were sent, every value of each, got %v", out.Headers)
+	}
+	if out.Client != "127.0.0.1" {
+		t.Errorf("want the reported headers to leave the limit's key unchanged, got %q", out.Client)
 	}
 }
 

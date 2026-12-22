@@ -47,11 +47,22 @@ func (a *API) runSample(w http.ResponseWriter, r *http.Request) {
 	a.writeJSON(w, http.StatusAccepted, submitResponse{ID: caseID})
 }
 
-// whoami says which client the limits count a request for. The owner reads it on the
-// live site, with and without forged headers, to learn whether the proxy's header can be
-// trusted before setting CLIENT_IP_HEADER.
+// addressHeaders are the headers in which a proxy may pass on a visitor's address.
+var addressHeaders = []string{"CF-Connecting-IP", "True-Client-IP", "X-Forwarded-For", "X-Real-IP", "X-Envoy-External-Address"}
+
+// whoami says which client the limits count a request for, and which address headers the
+// request arrived with. The owner reads it on the live site, with and without forged
+// headers, to learn which header the proxies set and whether it can be trusted before
+// setting CLIENT_IP_HEADER. Each caller sees only their own request's headers.
 func (a *API) whoami(w http.ResponseWriter, r *http.Request) {
+	headers := map[string][]string{}
+	for _, name := range addressHeaders {
+		if values := r.Header.Values(name); len(values) > 0 {
+			headers[name] = values
+		}
+	}
 	a.writeJSON(w, http.StatusOK, struct {
-		Client string `json:"client"`
-	}{ratelimit.ClientKey(r, a.ClientIPHeader)})
+		Client  string              `json:"client"`
+		Headers map[string][]string `json:"headers"`
+	}{ratelimit.ClientKey(r, a.ClientIPHeader), headers})
 }
