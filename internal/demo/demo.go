@@ -30,7 +30,9 @@ var Reasons = []string{
 }
 
 // EvalResultsURL is where the scored results of the eval are published.
-const EvalResultsURL = "https://github.com/dinailman/claimflow-go/blob/main/evals/results.md"
+func (*Demo) EvalResultsURL() string {
+	return "https://github.com/dinailman/claimflow-go/blob/main/evals/results.md"
+}
 
 // Config holds the demo's limits and its published account.
 type Config struct {

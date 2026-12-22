@@ -99,6 +99,7 @@
 <section class="panel" aria-labelledby="extraction">
   <h2 id="extraction">Extraction</h2>
   <p class="eyebrow">What the report says, not what to do about it</p>
+  {{if .Source}}<p class="notice"><strong>{{.Source}}.</strong> No live model was asked for this case.</p>{{end}}
   {{with .Case.Extraction}}
     {{if .FailureReason}}
       <p class="error"><span aria-hidden="true">!</span> <strong>The report could not be read automatically.</strong> {{.FailureReason}}</p>
@@ -141,7 +142,7 @@
       <thead><tr><th scope="col">Attempt</th><th scope="col">Model</th><th scope="col">Outcome</th><th scope="col" class="num">Tokens in / out</th><th scope="col" class="num">Time</th><th scope="col" class="num">Estimated cost</th></tr></thead>
       <tbody>
       {{range .Calls}}
-        <tr><td data-label="Attempt">{{.Attempt}}</td><td data-label="Model">{{.Provider}} {{.Model}}</td><td data-label="Outcome">{{outcome .Outcome}}</td><td data-label="Tokens in / out" class="num">{{.InputTokens}} / {{.OutputTokens}}</td><td data-label="Time" class="num">{{.LatencyMS}} ms</td><td data-label="Estimated cost" class="num">{{microDollars .CostMicroUSD}}</td></tr>
+        <tr><td data-label="Attempt">{{.Attempt}}</td><td data-label="Model">{{callLabel .}}</td><td data-label="Outcome">{{outcome .Outcome}}</td><td data-label="Tokens in / out" class="num">{{.InputTokens}} / {{.OutputTokens}}</td><td data-label="Time" class="num">{{.LatencyMS}} ms</td><td data-label="Estimated cost" class="num">{{microDollars .CostMicroUSD}}</td></tr>
       {{end}}
       </tbody>
       <tfoot><tr><th scope="row" colspan="5">Total, estimated</th><td class="num">{{microDollars .CostMicroUSD}}</td></tr></tfoot>
@@ -160,14 +161,14 @@
   {{if $manual}}
     <label for="reason">Reason <span class="req">(required)</span></label>
     <p class="hint" id="reason-hint">There is no approve or dispute recommendation, so say why you chose.</p>
-    <textarea id="reason" name="reason" rows="4" maxlength="{{maxReason}}" required aria-describedby="reason-hint{{if .Form.Problems.reason}} reason-error{{end}}" {{if .Form.Problems.reason}}aria-invalid="true"{{end}}>{{.Form.Reason}}</textarea>
+    {{template "reason-field" .}}
     {{if .Form.Problems.reason}}<p class="error" id="reason-error" role="alert"><span aria-hidden="true">!</span> Reason {{.Form.Problems.reason}}.</p>{{end}}
   {{else}}
     <details {{if or .Form.Problems.reason .Form.Reason}}open{{end}}>
       <summary>Add a reason</summary>
       <p class="hint" id="reason-hint">Needed only if you choose against the recommendation ({{recommendation .Case.Recommendation}}).</p>
       <label for="reason" class="sr-only">Reason</label>
-      <textarea id="reason" name="reason" rows="4" maxlength="{{maxReason}}" aria-describedby="reason-hint{{if .Form.Problems.reason}} reason-error{{end}}" {{if .Form.Problems.reason}}aria-invalid="true"{{end}}>{{.Form.Reason}}</textarea>
+      {{template "reason-field" .}}
     </details>
     {{if .Form.Problems.reason}}<p class="error" id="reason-error" role="alert"><span aria-hidden="true">!</span> Reason {{.Form.Problems.reason}}.</p>{{end}}
   {{end}}
@@ -180,3 +181,13 @@
   <p class="hint">A decision is final and cannot be changed.</p>
 </form>
 {{end}}
+
+{{define "reason-field"}}{{$manual := eq (printf "%s" .Case.Recommendation) "manual_review"}}
+{{- if .Reasons -}}
+<select id="reason" name="reason" {{if $manual}}required{{end}} aria-describedby="reason-hint{{if .Form.Problems.reason}} reason-error{{end}}" {{if .Form.Problems.reason}}aria-invalid="true"{{end}}>
+  <option value="">Choose a reason</option>
+  {{range $r := .Reasons}}<option value="{{$r}}" {{if eq $r $.Form.Reason}}selected{{end}}>{{$r}}</option>{{end}}
+</select>
+{{- else -}}
+<textarea id="reason" name="reason" rows="4" maxlength="{{maxReason}}" {{if $manual}}required{{end}} aria-describedby="reason-hint{{if .Form.Problems.reason}} reason-error{{end}}" {{if .Form.Problems.reason}}aria-invalid="true"{{end}}>{{.Form.Reason}}</textarea>
+{{- end}}{{end}}

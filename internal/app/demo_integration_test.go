@@ -5,11 +5,13 @@ package app_test
 import (
 	"fmt"
 	"net/http"
+	"net/url"
 	"slices"
 	"strings"
 	"testing"
 
 	"github.com/dinailman/claimflow-go/internal/apptest"
+	"github.com/dinailman/claimflow-go/internal/auth"
 )
 
 // demo starts the service as the public site runs it: with the Gemini extractor set but
@@ -327,4 +329,104 @@ func TestOutsideDemoModeAReasonIsFreeText(t *testing.T) {
 	if status := app.Decide(session, id, "dispute", "Whatever I want to say"); status != http.StatusOK {
 		t.Errorf("want 200, got %d", status)
 	}
+}
+
+func TestLandingOffersTheSamplesBeforeTheCases(t *testing.T) {
+	app := demo(t, nil)
+
+	p := browse(t, app, "/", nil, nil)
+
+	p.mustContain(t, "Clean invoice", "Exact duplicate", "Overcharge", "Damage", "Conflicting evidence", "LLM failure",
+		`action="/samples/clean-invoice"`, `action="/samples/llm-failure"`,
+		"recorded from gemini-3.5-flash-lite on 2026-12-18", "Simulated: the model call times out",
+		"https://github.com/dinailman/claimflow-go/blob/main/evals/results.md",
+		"about a minute")
+	if samples, cases := strings.Index(p.body, `action="/samples/clean-invoice"`), strings.Index(p.body, `id="recent"`); samples < 0 || cases < samples {
+		t.Errorf("want the samples before the recent cases, got positions %d and %d", samples, cases)
+	}
+}
+
+func TestLandingOutsideDemoModeHasNoSamples(t *testing.T) {
+	app := apptest.Start(t, nil)
+
+	browse(t, app, "/", nil, nil).mustNotContain(t, "/samples/", "about a minute", "Run a sample")
+}
+
+func TestRunningASampleFromThePageShowsALabelledCase(t *testing.T) {
+	app := demo(t, apptest.Env{"DEMO_SAMPLES_PER_HOUR": "100"})
+
+	start := browse(t, app, "/samples/damage", nil, url.Values{})
+	if start.status != http.StatusSeeOther || !strings.HasPrefix(start.header.Get("Location"), "/cases/") {
+		t.Fatalf("want a redirect to the case, got %d %q", start.status, start.header.Get("Location"))
+	}
+	id := strings.TrimPrefix(start.header.Get("Location"), "/cases/")
+	app.WaitForTriage(id)
+
+	p := browse(t, app, "/cases/"+id, nil, nil)
+
+	p.mustContain(t, "Suggests Dispute", "Damage", "Replayed, recorded from gemini-3.5-flash-lite on 2026-12-18", "answered", "$0.00")
+
+	failed := browse(t, app, "/samples/llm-failure", nil, url.Values{}).header.Get("Location")
+	app.WaitForTriage(strings.TrimPrefix(failed, "/cases/"))
+	browse(t, app, failed, nil, nil).mustContain(t, "Simulated", "Manual review", "No model was asked", "timed out")
+}
+
+func TestThePageSaysClearlyWhenAVisitorHasRunOutOfSamples(t *testing.T) {
+	app := demo(t, apptest.Env{"DEMO_SAMPLES_PER_HOUR": "1"})
+	browse(t, app, "/samples/clean-invoice", nil, url.Values{})
+
+	p := browse(t, app, "/samples/clean-invoice", nil, url.Values{})
+
+	if p.status != http.StatusTooManyRequests || p.header.Get("Retry-After") == "" {
+		t.Errorf("want 429 with Retry-After, got %d %q", p.status, p.header.Get("Retry-After"))
+	}
+	p.mustContain(t, "1 samples in the last hour", "Try again in")
+}
+
+func TestTheLoginPageOffersTheDemoAccountAndItWorks(t *testing.T) {
+	app := demo(t, apptest.Env{"DEMO_REVIEWER_USERNAME": "demo-reviewer", "DEMO_REVIEWER_PASSWORD": "published for visitors"})
+	if err := auth.CreateReviewer(t.Context(), app.DB.OwnerURL, "demo-reviewer", "published for visitors"); err != nil {
+		t.Fatal(err)
+	}
+
+	p := browse(t, app, "/login", nil, nil)
+	p.mustContain(t, "demo-reviewer", "published for visitors", "only decide")
+
+	login := browse(t, app, "/login", nil, url.Values{"username": {"demo-reviewer"}, "password": {"published for visitors"}, "next": {"/"}})
+	if login.status != http.StatusSeeOther || login.header.Get("Set-Cookie") == "" {
+		t.Errorf("want the shown account to log in, got %d", login.status)
+	}
+	// Anyone logged in is only a reviewer: the demo account has no other power either.
+	session := http.Header{"Cookie": {strings.SplitN(login.header.Get("Set-Cookie"), ";", 2)[0]}}
+	if status := app.Call("POST", "/v1/cases", http.Header{"Cookie": session["Cookie"], "Idempotency-Key": {"k"}}, apptest.CleanInvoice(), nil); status != http.StatusForbidden {
+		t.Errorf("want custom submissions refused for the demo account too, got %d", status)
+	}
+}
+
+func TestLoginPageShowsNoAccountOutsideDemoMode(t *testing.T) {
+	app := apptest.Start(t, apptest.Env{"DEMO_REVIEWER_USERNAME": "demo-reviewer", "DEMO_REVIEWER_PASSWORD": "published for visitors"})
+
+	browse(t, app, "/login", nil, nil).mustNotContain(t, "demo-reviewer", "published for visitors")
+}
+
+func TestDemoDecisionFormOffersOnlyTheListedReasons(t *testing.T) {
+	app := demo(t, apptest.Env{"DEMO_SAMPLES_PER_HOUR": "100"})
+	session := app.LogIn("ana")
+	id := runSample(t, app, "conflicting-evidence").ID
+
+	form := browse(t, app, "/cases/"+id, session, nil)
+	form.mustContain(t, `<select id="reason" name="reason"`, "Carrier provided proof of delivery", "Agreed with the carrier by phone")
+	form.mustNotContain(t, "<textarea")
+
+	own := browse(t, app, "/cases/"+id+"/decision", session, url.Values{"decision": {"dispute"}, "reason": {"My own words"}})
+	if own.status != http.StatusUnprocessableEntity {
+		t.Errorf("want free text refused on the page too, got %d", own.status)
+	}
+	own.mustContain(t, "must be one of the listed reasons")
+
+	listed := browse(t, app, "/cases/"+id+"/decision", session, url.Values{"decision": {"dispute"}, "reason": {"Agreed with the carrier by phone"}})
+	if listed.status != http.StatusSeeOther {
+		t.Errorf("want a listed reason accepted, got %d", listed.status)
+	}
+	browse(t, app, "/cases/"+id, session, nil).mustContain(t, "Disputed", "Agreed with the carrier by phone")
 }

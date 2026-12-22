@@ -21,7 +21,19 @@ services:
         value: 20s
       - key: LOG_LEVEL
         value: info
-      # The stand-in extractor until the public demo mode exists (ticket 10). No API
-      # key is online meanwhile.
+      # Demo mode: visitors run recorded samples, nothing calls a model and no API key is
+      # needed. It decides what reads reports, so EXTRACTOR below has no effect here.
+      - key: DEMO_MODE
+        value: "true"
       - key: EXTRACTOR
         value: fake
+      # The account that the login page offers. Its password is public by design, but it
+      # is entered in the dashboard so that it can change without a commit. Create the
+      # account once, with the same two values: see "The public demo" in the README.
+      - key: DEMO_REVIEWER_USERNAME
+        value: demo
+      - key: DEMO_REVIEWER_PASSWORD
+        sync: false
+      # Leave CLIENT_IP_HEADER unset until GET /v1/whoami shows that a forged
+      # CF-Connecting-IP or X-Forwarded-For does not change what it returns. Until then
+      # every visitor counts as the proxy and shares one hourly limit.

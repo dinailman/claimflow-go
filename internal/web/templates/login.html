@@ -2,6 +2,15 @@
 <section class="narrow">
   <h1>Log in</h1>
   <p class="muted">Reviewers log in to record a decision. Anyone can read cases.</p>
+  {{if and .Demo .Demo.Config.Username}}
+  <div class="notice" id="demo-account">
+    <p><strong>Demo account</strong>, for anyone to use. It can only decide cases.</p>
+    <dl class="facts">
+      <div><dt>Username</dt><dd><code>{{.Demo.Config.Username}}</code></dd></div>
+      <div><dt>Password</dt><dd><code>{{.Demo.Config.Password}}</code></dd></div>
+    </dl>
+  </div>
+  {{end}}
   {{if .Problem}}<p class="error" role="alert"><span aria-hidden="true">!</span> {{.Problem}}</p>{{end}}
   <form method="post" action="/login" class="stack">
     <input type="hidden" name="next" value="{{.Next}}">

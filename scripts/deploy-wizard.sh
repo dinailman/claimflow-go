@@ -342,7 +342,7 @@ pause "Press Enter for the next stage"
 # ── 4 ─────────────────────────────────────────────────────────────────────
 stage "Your reviewer account"
 say "This is your own login for deciding cases on the live site."
-note "The public demo login is added later, with ticket 10."
+note "The public demo login is separate: see \"The public demo\" in the README."
 while true; do
   ask REVIEWER_USERNAME "Username (lowercase letters, digits, . _ -):"
   [[ "$REVIEWER_USERNAME" =~ ^[a-z0-9][a-z0-9._-]{0,63}$ ]] && break

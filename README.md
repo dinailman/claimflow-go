@@ -2,7 +2,7 @@
 
 A Go service that helps a shipper decide whether to pay or dispute carrier invoices. It uses an LLM without trusting it: fixed rules check the numbers, the LLM only reads free text, and a person makes every decision.
 
-**Status: in progress.** An invoice can be submitted and triaged in the background, with duplicates, overcharges and delivery problems flagged. Exception reports are read by Gemini, or by default by a fake extractor that only matches keywords, needs no API key and says nothing about the quality of an LLM. A reviewer can log in and make the final decision. The Gemini client is tested against a local stub only; its first real call is still to come, and so are the [eval](#evals) results.
+**Status: in progress.** An invoice can be submitted and triaged in the background, with duplicates, overcharges and delivery problems flagged. Exception reports are read by Gemini, or by default by a fake extractor that only matches keywords, needs no API key and says nothing about the quality of an LLM. A reviewer can log in and make the final decision, and a demo mode lets visitors run recorded samples. The Gemini client is tested against a local stub only; its first real call is still to come, and so are the [eval](#evals) results.
 
 - [Glossary](GLOSSARY.md)
 - [Architecture decisions](docs/adr)
@@ -80,6 +80,27 @@ To tune the prompt, use the [10 practice cases](evals/practice.json) with `go ru
 
 All carriers, bookings and invoices are synthetic.
 
+## The public demo
+
+With `DEMO_MODE=true` (off by default, so nothing above changes) the service becomes the public demo:
+
+- The landing page offers six samples: a clean invoice, an exact duplicate, an overcharge, damage, conflicting evidence and an LLM failure. One click books a shipment of its own and sends an invoice through the normal path, so every run gives the same result whoever came before. The duplicate sample first submits its own earlier invoice.
+- Reports are read from the answers the real model gave when the [eval](#evals) was run, labelled "recorded from gemini-3.5-flash-lite on 2026-12-18". The LLM failure is a simulated timeout and says so. Nothing calls a model and no `GEMINI_API_KEY` is needed. A report without a recording is an error, never a guess, and the service refuses to start if a sample's recording no longer matches the prompt, schema or model.
+- `POST /v1/cases` answers 403, because custom invoices work locally. Samples are `GET /v1/samples` and `POST /v1/samples/{id}`.
+- A visitor may run 10 samples an hour (`DEMO_SAMPLES_PER_HOUR`, counted in memory by the address that `CLIENT_IP_HEADER` allows to be trusted) and all visitors 200 a UTC day (`DEMO_SAMPLES_PER_DAY`, counted in the database, so restarts do not reset it).
+- A decision gives one of five fixed reasons, on the page and in the API, instead of free text.
+- The login page shows the demo account from `DEMO_REVIEWER_USERNAME` and `DEMO_REVIEWER_PASSWORD`. It is an ordinary reviewer, so it can decide cases and nothing else. The service does not create it: an operator does, with the same values, through the owner connection.
+
+`GET /v1/whoami` returns the key that the limits count for the caller. On the live site, request it with and without a forged `CF-Connecting-IP` and `X-Forwarded-For` header. Only if the forged headers change nothing and the real `CF-Connecting-IP` does change the key, set `CLIENT_IP_HEADER=CF-Connecting-IP`. Until then leave it unset: every visitor then counts as the proxy and they share one hourly limit, which is stricter and never looser.
+
+To try it locally:
+
+```bash
+export DEMO_REVIEWER_PASSWORD='a published password'
+DEMO_MODE=true DEMO_REVIEWER_USERNAME=demo make up
+docker compose run --rm -e REVIEWER_PASSWORD="$DEMO_REVIEWER_PASSWORD" migrate create-reviewer demo
+```
+
 ## Deploy
 
 The public demo runs on Render (the Go service, from [render.yaml](render.yaml)) with PostgreSQL on Neon, both in Singapore. To set it up from scratch, run the wizard in your own terminal:
@@ -88,5 +109,10 @@ The public demo runs on Render (the Go service, from [render.yaml](render.yaml))
 bash scripts/deploy-wizard.sh
 ```
 
-It walks through creating the Neon project, the restricted `claimflow_app` account, migrations and seed data, the GitHub push and the Render service, then checks the live site. Secrets are kept in `~/.config/claimflow/deploy.env`, never in the repository. The running service only ever gets the restricted account; migrations and seeding use the owner connection from your machine.
+It walks through creating the Neon project, the restricted `claimflow_app` account, migrations and seed data, the GitHub push and the Render service, then checks the live site. The demo account is created afterwards, by hand: in the Render dashboard set `DEMO_REVIEWER_PASSWORD` (at least 12 characters; the username is `demo` in `render.yaml`), then run once against Neon, from your machine with the owner connection:
+
+```bash
+export OWNER_DATABASE_URL='<the Neon owner connection string>'
+REVIEWER_PASSWORD='<the same password>' go run ./cmd/claimflow create-reviewer demo
+``` Secrets are kept in `~/.config/claimflow/deploy.env`, never in the repository. The running service only ever gets the restricted account; migrations and seeding use the owner connection from your machine.
 

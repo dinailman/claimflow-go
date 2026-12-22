@@ -7,6 +7,20 @@
     <div><dt><span class="chip final"><span aria-hidden="true">✓</span> Approved</span> Decision</dt><dd>A reviewer's final choice. It cannot be changed.</dd></div>
   </dl>
 </section>
+{{if .Demo}}
+<section class="samples" aria-labelledby="samples">
+  <h2 id="samples">Run a sample</h2>
+  <p>One click makes up a carrier invoice and sends it through triage. Each run books its own shipment, so the result never depends on earlier visitors.</p>
+  <ul class="sample-list">
+  {{range .Demo.Samples}}
+    <li><form method="post" action="/samples/{{.ID}}"><button type="submit" class="sample"><span class="sample-title">{{.Title}}</span><span class="sample-summary">{{.Summary}}</span><span class="sample-source">{{.Source}}</span></button></form></li>
+  {{end}}
+  </ul>
+  <p class="hint">Reports are read from answers that the real model gave when the eval was run. This site never calls a model. One visitor may run {{.Demo.Config.SamplesPerHour}} samples an hour, and all visitors {{.Demo.Config.SamplesPerDay}} a day. Your own invoices work when you <a href="https://github.com/dinailman/claimflow-go#run-locally">run ClaimFlow locally</a>.</p>
+  <p class="notice"><strong>The first visit after a quiet period takes about a minute</strong>, because the free host puts the service to sleep when nobody uses it. After that it is quick.</p>
+  <p>How well does the model read reports? <a href="{{.Demo.EvalResultsURL}}">Read the eval results</a>, including the misses.</p>
+</section>
+{{end}}
 <section aria-labelledby="recent">
   <h2 id="recent">Recent cases</h2>
   {{template "cases" .}}
@@ -32,6 +46,6 @@
   </tbody>
 </table>
 {{else}}
-<p class="empty">No cases yet. Submit a carrier invoice in USD with <code>POST /v1/cases</code> and it will appear here.</p>
+<p class="empty">No cases yet. {{if .Demo}}Run a sample above and it will appear here.{{else}}Submit a carrier invoice in USD with <code>POST /v1/cases</code> and it will appear here.{{end}}</p>
 {{end}}
 </div>{{end}}

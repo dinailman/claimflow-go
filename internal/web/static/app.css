@@ -64,6 +64,13 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .
 .key dt { font-weight: 600; }
 .key dd { margin: .25rem 0 0; color: var(--muted); font-size: .92rem; }
 
+.samples { margin-bottom: 2rem; }
+.sample-list { list-style: none; margin: 1rem 0; padding: 0; display: grid; gap: .75rem; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); }
+.sample-list form { margin: 0; height: 100%; }
+button.sample { display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: .25rem; width: 100%; height: 100%; text-align: left; font-weight: 400; padding: .75rem 1rem; border-width: 2px; }
+.sample-title { font-weight: 700; font-size: 1.05rem; color: var(--accent); }
+.sample-source { font-size: .85rem; color: var(--muted); }
+
 .panel { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 1rem 1.25rem; margin: 1rem 0; }
 .grid2 { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr)); }
 .grid2 .panel { margin: 0; }
@@ -116,10 +123,11 @@ mark { background: var(--mark); color: inherit; padding: .05em .15em; border-rad
 .stack { display: grid; gap: .5rem; }
 label { font-weight: 600; }
 .req { font-weight: 400; color: var(--muted); }
-input, textarea { font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--muted); border-radius: 8px; padding: .55rem .7rem; width: 100%; }
+input, textarea, select { font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--muted); border-radius: 8px; padding: .55rem .7rem; width: 100%; }
 textarea { resize: vertical; }
 summary { cursor: pointer; padding: .35rem 0; font-weight: 600; min-height: 2.75rem; display: flex; align-items: center; }
 .narrow { max-width: 24rem; }
+.notice { background: var(--info-bg); color: var(--text); border: 1px solid var(--info); border-radius: 8px; padding: .5rem .75rem; }
 .error { background: var(--bad-bg); color: var(--bad); border: 1px solid currentColor; border-radius: 8px; padding: .5rem .75rem; }
 [aria-invalid="true"] { border-color: var(--bad); border-width: 2px; }
 
