@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"regexp"
 	"slices"
@@ -70,25 +71,31 @@ func LoadCases(path string) ([]Case, error) {
 		return nil, err
 	}
 	defer f.Close()
-	dec := json.NewDecoder(f)
+	return ParseCases(f, path)
+}
+
+// ParseCases is LoadCases for cases that are already open, such as embedded ones. name
+// appears in error messages.
+func ParseCases(r io.Reader, name string) ([]Case, error) {
+	dec := json.NewDecoder(r)
 	dec.DisallowUnknownFields() // a misspelled fact would otherwise be ignored
 	var cases []Case
 	if err := dec.Decode(&cases); err != nil {
-		return nil, fmt.Errorf("%s: %w", path, err)
+		return nil, fmt.Errorf("%s: %w", name, err)
 	}
 	if len(cases) == 0 {
-		return nil, fmt.Errorf("%s holds no cases", path)
+		return nil, fmt.Errorf("%s holds no cases", name)
 	}
 	var errs []error
 	seen := map[string]bool{}
 	for _, c := range cases {
 		switch {
 		case !caseID.MatchString(c.ID) || seen[c.ID]:
-			errs = append(errs, fmt.Errorf("%s: case ID %q is malformed or used twice", path, c.ID))
+			errs = append(errs, fmt.Errorf("%s: case ID %q is malformed or used twice", name, c.ID))
 		case c.Report == "" || strings.TrimSpace(string(c.Report)) != string(c.Report):
-			errs = append(errs, fmt.Errorf("%s: %s: the report is empty or has space around it, which the service trims", path, c.ID))
+			errs = append(errs, fmt.Errorf("%s: %s: the report is empty or has space around it, which the service trims", name, c.ID))
 		case len(c.Expect.QuoteContains) == 0:
-			errs = append(errs, fmt.Errorf("%s: %s: no acceptable quote is given", path, c.ID))
+			errs = append(errs, fmt.Errorf("%s: %s: no acceptable quote is given", name, c.ID))
 		}
 		seen[c.ID] = true
 	}

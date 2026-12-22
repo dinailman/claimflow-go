@@ -47,9 +47,13 @@ type Failure struct {
 	outcome    outcome
 	httpStatus int           // 0 when there was no response
 	retryAfter time.Duration // how long the provider asked to wait; 0 when it did not say
+	simulated  bool          // made up by the demo; no model was asked
 }
 
 func (f *Failure) Error() string {
+	if f.simulated {
+		return fmt.Sprintf("simulated model call failure: %s", f.outcome)
+	}
 	if f.httpStatus != 0 {
 		return fmt.Sprintf("model call failed: %s (HTTP %d)", f.outcome, f.httpStatus)
 	}
@@ -67,6 +71,9 @@ func (f *Failure) err() error {
 // FailureReason explains an extractor's error to a reviewer in fixed words.
 func FailureReason(err error) string {
 	if f, ok := errors.AsType[*Failure](err); ok {
+		if f.simulated {
+			return "Simulated: " + failures[f.outcome].reason + " No model was asked."
+		}
 		return failures[f.outcome].reason
 	}
 	return "The extractor returned an error."

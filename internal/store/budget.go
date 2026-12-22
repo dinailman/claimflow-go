@@ -48,14 +48,10 @@ func (s *Store) ReserveLLMBudget(ctx context.Context, amount, dailyLimit int64) 
 // shutdown is not counted.
 func (s *Store) SettleLLMCall(ctx context.Context, r BudgetReservation, caseID string, c LLMCall) error {
 	err := pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
-		_, err := tx.Exec(ctx, `
-			INSERT INTO llm_calls (case_id, attempt, provider, model, outcome, input_tokens, output_tokens, cost_microusd, latency_ms)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
-			caseID, c.Attempt, c.Provider, c.Model, c.Outcome, c.InputTokens, c.OutputTokens, c.CostMicroUSD, c.LatencyMS)
-		if err != nil {
+		if err := insertLLMCall(ctx, tx, caseID, c); err != nil {
 			return err
 		}
-		_, err = tx.Exec(ctx, `UPDATE llm_budget_days SET spent_microusd = spent_microusd - $2 + $3 WHERE day = $1`,
+		_, err := tx.Exec(ctx, `UPDATE llm_budget_days SET spent_microusd = spent_microusd - $2 + $3 WHERE day = $1`,
 			r.day, r.microUSD, c.CostMicroUSD)
 		return err
 	})
