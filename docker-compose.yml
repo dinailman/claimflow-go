@@ -59,6 +59,11 @@ services:
       GEMINI_BASE_URL:
       LLM_TIMEOUT:
       LLM_DAILY_BUDGET_CENTS:
+      DEMO_MODE:
+      DEMO_SAMPLES_PER_HOUR:
+      DEMO_SAMPLES_PER_DAY:
+      DEMO_REVIEWER_USERNAME:
+      DEMO_REVIEWER_PASSWORD:
     ports: ["127.0.0.1:${PORT:-8090}:8090"]
     stop_grace_period: 30s # longer than the default SHUTDOWN_TIMEOUT; raise both together
     depends_on:

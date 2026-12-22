@@ -106,3 +106,48 @@ func TestEverySettingIsDocumentedAndReachesTheContainer(t *testing.T) {
 		}
 	}
 }
+
+func TestDemoModeIsOffByDefaultAndNeedsNoKey(t *testing.T) {
+	cfg, err := LoadServer(env(map[string]string{"DATABASE_URL": "postgres://x"}))
+	if err != nil || cfg.DemoMode {
+		t.Fatalf("want demo mode off, got %v and %+v", err, cfg)
+	}
+
+	// The live site keeps EXTRACTOR as it was; demo mode decides what reads reports.
+	cfg, err = LoadServer(env(map[string]string{"DATABASE_URL": "postgres://x", "DEMO_MODE": "true", "EXTRACTOR": "gemini"}))
+	if err != nil {
+		t.Fatalf("want demo mode to need no API key, got %v", err)
+	}
+	if !cfg.DemoMode || cfg.DemoSamplesPerHour != 10 || cfg.DemoSamplesPerDay != 200 {
+		t.Errorf("unexpected demo defaults: %+v", cfg)
+	}
+}
+
+func TestDemoModeSettingsAreChecked(t *testing.T) {
+	for name, change := range map[string]map[string]string{
+		"DEMO_MODE":             {"DEMO_MODE": "yes"},
+		"DEMO_SAMPLES_PER_HOUR": {"DEMO_SAMPLES_PER_HOUR": "0"},
+		"DEMO_SAMPLES_PER_DAY":  {"DEMO_SAMPLES_PER_DAY": "many"},
+		"DEMO_REVIEWER_":        {"DEMO_MODE": "true", "DEMO_REVIEWER_USERNAME": "demo"},
+	} {
+		m := map[string]string{"DATABASE_URL": "postgres://x"}
+		for k, v := range change {
+			m[k] = v
+		}
+		if _, err := LoadServer(env(m)); err == nil || !strings.Contains(err.Error(), name) {
+			t.Errorf("want an error about %s, got %v", name, err)
+		}
+	}
+}
+
+func TestDemoModeReadsTheDemoAccountAndLimits(t *testing.T) {
+	cfg, err := LoadServer(env(map[string]string{"DATABASE_URL": "postgres://x", "DEMO_MODE": "true",
+		"DEMO_SAMPLES_PER_HOUR": "3", "DEMO_SAMPLES_PER_DAY": "40",
+		"DEMO_REVIEWER_USERNAME": "demo", "DEMO_REVIEWER_PASSWORD": "a published password"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.DemoSamplesPerHour != 3 || cfg.DemoSamplesPerDay != 40 || cfg.DemoReviewerUsername != "demo" || cfg.DemoReviewerPassword != "a published password" {
+		t.Errorf("unexpected config: %+v", cfg)
+	}
+}

@@ -49,6 +49,19 @@ type Server struct {
 	// LLMDailyBudgetCents is the most that may be spent on model calls in one UTC day, at
 	// list prices.
 	LLMDailyBudgetCents int
+
+	// DemoMode turns the service into the public demo: visitors run recorded samples
+	// instead of submitting their own invoices, nothing calls a live model, and decisions
+	// give a reason from a fixed list. The settings below only matter in demo mode.
+	DemoMode bool
+	// DemoSamplesPerHour is how many samples one visitor may run in an hour, and
+	// DemoSamplesPerDay how many all visitors together may run in a UTC day.
+	DemoSamplesPerHour int
+	DemoSamplesPerDay  int
+	// The demo account is shown on the login page, so its password is not a secret. The
+	// operator creates it with create-reviewer. Both are empty when there is none.
+	DemoReviewerUsername string
+	DemoReviewerPassword string
 }
 
 // The values of Server.Extractor.
@@ -125,6 +138,14 @@ func LoadServer(getenv func(string) string) (Server, error) {
 		}
 		return d
 	}
+	demoMode := false
+	switch v := getenv("DEMO_MODE"); v {
+	case "", "false":
+	case "true":
+		demoMode = true
+	default:
+		errs = append(errs, fmt.Errorf("DEMO_MODE must be true or false, got %q", v))
+	}
 	gemini := LoadGemini(getenv)
 	cfg := Server{
 		DatabaseURL:            getenv("DATABASE_URL"),
@@ -143,10 +164,19 @@ func LoadServer(getenv func(string) string) (Server, error) {
 		GeminiBaseURL:       gemini.BaseURL,
 		LLMTimeout:          duration("LLM_TIMEOUT", DefaultLLMTimeout, 100*time.Millisecond, 5*time.Minute),
 		LLMDailyBudgetCents: number("LLM_DAILY_BUDGET_CENTS", 50, 0, 10_000),
+
+		DemoMode:             demoMode,
+		DemoSamplesPerHour:   number("DEMO_SAMPLES_PER_HOUR", 10, 1, 1000),
+		DemoSamplesPerDay:    number("DEMO_SAMPLES_PER_DAY", 200, 1, 100_000),
+		DemoReviewerUsername: getenv("DEMO_REVIEWER_USERNAME"),
+		DemoReviewerPassword: getenv("DEMO_REVIEWER_PASSWORD"),
 	}
 	switch cfg.Extractor {
 	case ExtractorFake:
 	case ExtractorGemini:
+		if cfg.DemoMode {
+			break // the demo never asks a model, so it needs no key
+		}
 		errs = append(errs, gemini.Check()) // Join drops a nil
 		// Triage may use three quarters of the lease. Stopping a call at half of it leaves time
 		// to save what happened, so a slow model is reported as such.
@@ -155,6 +185,9 @@ func LoadServer(getenv func(string) string) (Server, error) {
 		}
 	default:
 		errs = append(errs, fmt.Errorf("EXTRACTOR must be %s or %s, got %q", ExtractorFake, ExtractorGemini, cfg.Extractor))
+	}
+	if cfg.DemoMode && (cfg.DemoReviewerUsername == "") != (cfg.DemoReviewerPassword == "") {
+		errs = append(errs, errors.New("DEMO_REVIEWER_USERNAME and DEMO_REVIEWER_PASSWORD must be set together"))
 	}
 	if cfg.DatabaseURL == "" {
 		errs = append(errs, errors.New("DATABASE_URL is required"))
