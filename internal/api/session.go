@@ -5,6 +5,7 @@ import (
 	"net/http"
 
 	"github.com/dinailman/claimflow-go/internal/auth"
+	"github.com/dinailman/claimflow-go/internal/ratelimit"
 )
 
 type loginRequest struct {
@@ -27,7 +28,7 @@ func (a *API) logIn(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if tooMany, ok := errors.AsType[auth.TooManyAttemptsError](err); ok {
-		w.Header().Set("Retry-After", tooMany.RetryAfterHeader())
+		ratelimit.SetRetryAfter(w, tooMany.RetryAfter)
 		a.writeJSON(w, http.StatusTooManyRequests, errorBody{Error: err.Error()})
 		return
 	}

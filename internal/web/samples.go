@@ -2,9 +2,7 @@ package web
 
 import (
 	"errors"
-	"math"
 	"net/http"
-	"strconv"
 
 	"github.com/dinailman/claimflow-go/internal/demo"
 	"github.com/dinailman/claimflow-go/internal/ratelimit"
@@ -15,7 +13,7 @@ import (
 func (p *Pages) runSample(w http.ResponseWriter, r *http.Request) {
 	caseID, err := p.demo.Run(r.Context(), r.PathValue("id"), ratelimit.ClientKey(r, p.clientIPHeader))
 	if limit, ok := errors.AsType[demo.LimitError](err); ok {
-		w.Header().Set("Retry-After", strconv.Itoa(int(math.Ceil(limit.RetryAfter.Seconds()))))
+		ratelimit.SetRetryAfter(w, limit.RetryAfter)
 		p.problem(w, r, http.StatusTooManyRequests, "Sample limit reached", limit.Message)
 		return
 	}

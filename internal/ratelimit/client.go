@@ -2,9 +2,18 @@
 package ratelimit
 
 import (
+	"math"
 	"net/http"
 	"net/netip"
+	"strconv"
+	"time"
 )
+
+// SetRetryAfter tells a refused client how long to wait, in whole seconds rounded up, so
+// that a client that waits that long is let in.
+func SetRetryAfter(w http.ResponseWriter, wait time.Duration) {
+	w.Header().Set("Retry-After", strconv.Itoa(int(math.Ceil(wait.Seconds()))))
+}
 
 // ClientKey identifies who sent a request, for counting against a limit.
 //

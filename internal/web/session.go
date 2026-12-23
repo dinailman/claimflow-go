@@ -8,6 +8,7 @@ import (
 
 	"github.com/dinailman/claimflow-go/internal/auth"
 	"github.com/dinailman/claimflow-go/internal/demo"
+	"github.com/dinailman/claimflow-go/internal/ratelimit"
 )
 
 type loginView struct {
@@ -44,7 +45,7 @@ func (p *Pages) logIn(w http.ResponseWriter, r *http.Request) {
 	v := loginView{Layout: p.layout(r, "Log in"), Username: r.PostFormValue("username"), Next: safeNext(r.PostFormValue("next")), Demo: p.demo}
 	_, err := p.auth.LogIn(w, r, v.Username, r.PostFormValue("password"))
 	if tooMany, ok := errors.AsType[auth.TooManyAttemptsError](err); ok {
-		w.Header().Set("Retry-After", tooMany.RetryAfterHeader())
+		ratelimit.SetRetryAfter(w, tooMany.RetryAfter)
 		v.Problem = "Too many login attempts. Wait a few minutes and try again."
 		p.render(w, http.StatusTooManyRequests, "login", "", v)
 		return
