@@ -43,6 +43,7 @@ func Serve(ctx context.Context, cfg config.Server, log *slog.Logger, ln net.List
 	var extractor extraction.Extractor
 	if cfg.DemoMode {
 		public, err = demo.New(demo.Config{
+			Model:          cfg.GeminiModel,
 			SamplesPerHour: cfg.DemoSamplesPerHour, SamplesPerDay: cfg.DemoSamplesPerDay,
 			Username: cfg.DemoReviewerUsername, Password: cfg.DemoReviewerPassword,
 		}, st, func() { workers.Wake() }, log)

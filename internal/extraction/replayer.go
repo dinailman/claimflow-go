@@ -25,6 +25,7 @@ const simulatedTimeoutLatency = 15 * time.Second
 // answer that the real model once gave to exactly that report, so a visitor causes no live
 // call and needs no key. It never guesses: a report without a recording is an error.
 type Replayer struct {
+	model      string               // the one the service is configured for
 	recordings map[string]Recording // by the hash of the report
 	timeouts   map[string]bool      // by the hash of the report
 	// Store and Log are optional. With a Store each replay is recorded as a call of its own
@@ -33,10 +34,11 @@ type Replayer struct {
 	Log   *slog.Logger
 }
 
-// NewReplayer answers reports from recordings. For each report in simulatedTimeouts it
-// pretends instead that the model took too long, to show what a reviewer sees then.
-func NewReplayer(recordings []Recording, simulatedTimeouts []string) *Replayer {
-	r := &Replayer{recordings: map[string]Recording{}, timeouts: map[string]bool{}}
+// NewReplayer answers reports from recordings of model. For each report in
+// simulatedTimeouts it pretends instead that the model took too long, to show what a
+// reviewer sees then.
+func NewReplayer(model string, recordings []Recording, simulatedTimeouts []string) *Replayer {
+	r := &Replayer{model: model, recordings: map[string]Recording{}, timeouts: map[string]bool{}}
 	for _, rec := range recordings {
 		r.recordings[rec.ReportSHA256] = rec
 	}
@@ -85,7 +87,7 @@ func (r *Replayer) read(report string) (triage.Claims, *store.LLMCall, error) {
 	if !ok {
 		return triage.Claims{}, nil, backoff.Permanent(errors.New("the demo has no recorded answer for this report"))
 	}
-	claims, call, err := rec.Replay(rec.Model, report)
+	claims, call, err := rec.Replay(r.model, report)
 	if _, isFailure := errors.AsType[*Failure](err); err != nil && !isFailure {
 		return triage.Claims{}, nil, backoff.Permanent(err) // stale or damaged, so no call was replayed
 	}

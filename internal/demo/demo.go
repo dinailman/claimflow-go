@@ -33,8 +33,10 @@ func (*Demo) EvalResultsURL() string {
 	return "https://github.com/dinailman/claimflow-go/blob/main/evals/results.md"
 }
 
-// Config holds the demo's limits and its published account.
+// Config holds the demo's limits, its published account and the model it stands in for.
 type Config struct {
+	// Model is the configured GEMINI_MODEL. Every recording must be of it.
+	Model          string
 	SamplesPerHour int // per visitor
 	SamplesPerDay  int // in total, in a UTC day
 	// Username and Password are shown on the login page. Both are empty if there is no account.
@@ -71,7 +73,7 @@ func New(cfg Config, st *store.Store, wake func(), log *slog.Logger) (*Demo, err
 			timeouts = append(timeouts, s.report)
 		}
 	}
-	replayer := extraction.NewReplayer(recordings, timeouts)
+	replayer := extraction.NewReplayer(cfg.Model, recordings, timeouts)
 	for i, s := range samples {
 		switch {
 		case s.report == "":

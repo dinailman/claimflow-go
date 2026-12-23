@@ -3,16 +3,24 @@
 package app_test
 
 import (
+	"context"
 	"fmt"
+	"io"
+	"log/slog"
+	"net"
 	"net/http"
 	"net/url"
 	"reflect"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/dinailman/claimflow-go/internal/app"
 	"github.com/dinailman/claimflow-go/internal/apptest"
 	"github.com/dinailman/claimflow-go/internal/auth"
+	"github.com/dinailman/claimflow-go/internal/config"
+	"github.com/dinailman/claimflow-go/internal/testdb"
 )
 
 // demo starts the service as the public site runs it: with the Gemini extractor set but
@@ -483,5 +491,27 @@ func TestDemoNamesTheCaseProblemBeforeTheReason(t *testing.T) {
 	}
 	if p := browse(t, app, "/cases/"+unknownCase+"/decision", session, form); p.status != http.StatusNotFound {
 		t.Errorf("page, unknown case: want 404, got %d", p.status)
+	}
+}
+
+// A recording of another model would label its answers with that model's name, but the
+// service would be configured, and described, as running this one.
+func TestDemoRefusesToStartWithRecordingsOfAnotherModel(t *testing.T) {
+	env := map[string]string{"DATABASE_URL": testdb.New(t).AppURL, "DEMO_MODE": "true", "GEMINI_MODEL": "gemini-3.1-flash-lite"}
+	cfg, err := config.LoadServer(func(k string) string { return env[k] })
+	if err != nil {
+		t.Fatal(err)
+	}
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+
+	err = app.Serve(ctx, cfg, slog.New(slog.NewTextHandler(io.Discard, nil)), ln)
+
+	if err == nil || !strings.Contains(err.Error(), "gemini-3.1-flash-lite") {
+		t.Errorf("want a refusal that names the configured model, got %v", err)
 	}
 }

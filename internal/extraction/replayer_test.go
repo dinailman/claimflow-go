@@ -54,7 +54,7 @@ func report(t *testing.T, caseID string) string {
 }
 
 func TestReplayerAnswersFromTheRecordingOfThatReport(t *testing.T) {
-	r := extraction.NewReplayer(recordings(t), nil)
+	r := extraction.NewReplayer("gemini-3.5-flash-lite", recordings(t), nil)
 
 	claims, err := r.Extract(context.Background(), extraction.Request{Report: report(t, "damage-count-is-right")})
 
@@ -68,7 +68,7 @@ func TestReplayerAnswersFromTheRecordingOfThatReport(t *testing.T) {
 
 // Guessing would show a visitor an answer that no model gave.
 func TestReplayerFailsForAReportItHasNoRecordingFor(t *testing.T) {
-	r := extraction.NewReplayer(recordings(t), nil)
+	r := extraction.NewReplayer("gemini-3.5-flash-lite", recordings(t), nil)
 
 	_, err := r.Extract(context.Background(), extraction.Request{Report: "Two pallets arrived crushed."})
 
@@ -86,7 +86,7 @@ func TestReplayerFailsForARecordingThatNoLongerMatchesThePrompt(t *testing.T) {
 		all[i].Fingerprint = "of-an-older-prompt"
 	}
 
-	_, err := extraction.NewReplayer(all, nil).Extract(context.Background(), extraction.Request{Report: report(t, "damage-count-is-right")})
+	_, err := extraction.NewReplayer("gemini-3.5-flash-lite", all, nil).Extract(context.Background(), extraction.Request{Report: report(t, "damage-count-is-right")})
 
 	if err == nil || !strings.Contains(err.Error(), "stale") {
 		t.Errorf("want a stale recording to be refused, got %v", err)
@@ -95,7 +95,7 @@ func TestReplayerFailsForARecordingThatNoLongerMatchesThePrompt(t *testing.T) {
 
 func TestReplayerSimulatesATimeoutAndSaysSo(t *testing.T) {
 	timedOut := report(t, "shortage-tally-sheet")
-	r := extraction.NewReplayer(recordings(t), []string{timedOut})
+	r := extraction.NewReplayer("gemini-3.5-flash-lite", recordings(t), []string{timedOut})
 
 	_, err := r.Extract(context.Background(), extraction.Request{Report: timedOut})
 
