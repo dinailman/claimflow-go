@@ -1,5 +1,5 @@
 # Render Blueprint for the public demo. Secrets are entered in the Render dashboard,
-# never here. See docs/deploy.md.
+# never here. scripts/deploy-wizard.sh walks through the setup.
 services:
   - type: web
     name: claimflow
@@ -22,14 +22,13 @@ services:
       - key: LOG_LEVEL
         value: info
       # Demo mode: visitors run recorded samples, nothing calls a model and no API key is
-      # needed. It decides what reads reports, so EXTRACTOR below has no effect here.
+      # needed.
       - key: DEMO_MODE
         value: "true"
-      - key: EXTRACTOR
-        value: fake
-      # The account that the login page offers. Its password is public by design, but it
-      # is entered in the dashboard so that it can change without a commit. Create the
-      # account once, with the same two values: see "The public demo" in the README.
+      # The account that the login page offers. Its password is published, on the login
+      # page and in the README; it is entered in the dashboard only so that it can change
+      # without a commit. Create the account once, with the same two values: the deploy
+      # wizard does, or see "The public demo" in the README.
       - key: DEMO_REVIEWER_USERNAME
         value: demo
       - key: DEMO_REVIEWER_PASSWORD
