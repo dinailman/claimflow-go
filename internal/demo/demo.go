@@ -29,9 +29,7 @@ var Reasons = []string{
 }
 
 // EvalResultsURL is where the scored results of the eval are published.
-func (*Demo) EvalResultsURL() string {
-	return "https://github.com/dinailman/claimflow-go/blob/main/evals/results.md"
-}
+const EvalResultsURL = "https://github.com/dinailman/claimflow-go/blob/main/evals/results.md"
 
 // Config holds the demo's limits, its published account and the model it stands in for.
 type Config struct {
@@ -48,11 +46,13 @@ type Demo struct {
 	// Samples is in the order the landing page shows them.
 	Samples []Sample
 	Config  Config
+	// Replayer reads reports from the recordings, and records each replay as a model call
+	// of its own kind.
+	Replayer *extraction.Replayer
 
-	store    *store.Store
-	wake     func()
-	hourly   *ratelimit.Limiter
-	replayer *extraction.Replayer
+	store  *store.Store
+	wake   func()
+	hourly *ratelimit.Limiter
 }
 
 // New loads the samples and refuses to start if one of them could not be shown honestly:
@@ -73,7 +73,7 @@ func New(cfg Config, st *store.Store, wake func(), log *slog.Logger) (*Demo, err
 			timeouts = append(timeouts, s.report)
 		}
 	}
-	replayer := extraction.NewReplayer(cfg.Model, recordings, timeouts)
+	replayer := extraction.NewReplayer(cfg.Model, recordings, timeouts, st, log)
 	for i, s := range samples {
 		switch {
 		case s.report == "":
@@ -88,16 +88,11 @@ func New(cfg Config, st *store.Store, wake func(), log *slog.Logger) (*Demo, err
 			samples[i].Source = extraction.RecordedSource(rec.Model, rec.RecordedAt) + "."
 		}
 	}
-	replayer.Store, replayer.Log = st, log
 	return &Demo{
-		Samples: samples, Config: cfg, store: st, wake: wake, replayer: replayer,
+		Samples: samples, Config: cfg, Replayer: replayer, store: st, wake: wake,
 		hourly: ratelimit.New(cfg.SamplesPerHour, time.Hour),
 	}, nil
 }
-
-// Extractor reads reports by replaying the recordings, and records each replay as a model
-// call of its own kind.
-func (d *Demo) Extractor() extraction.Extractor { return d.replayer }
 
 func loadRecordings() ([]extraction.Recording, error) {
 	files, err := evals.FS.ReadDir("recordings")

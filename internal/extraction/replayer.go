@@ -28,17 +28,15 @@ type Replayer struct {
 	model      string               // the one the service is configured for
 	recordings map[string]Recording // by the hash of the report
 	timeouts   map[string]bool      // by the hash of the report
-	// Store and Log are optional. With a Store each replay is recorded as a call of its own
-	// kind, so that the case page can say that no live model was used.
-	Store *store.Store
-	Log   *slog.Logger
+	store      *store.Store
+	log        *slog.Logger
 }
 
 // NewReplayer answers reports from recordings of model. For each report in
 // simulatedTimeouts it pretends instead that the model took too long, to show what a
-// reviewer sees then.
-func NewReplayer(model string, recordings []Recording, simulatedTimeouts []string) *Replayer {
-	r := &Replayer{model: model, recordings: map[string]Recording{}, timeouts: map[string]bool{}}
+// reviewer sees then. Each replay is recorded in st as a call of its own kind.
+func NewReplayer(model string, recordings []Recording, simulatedTimeouts []string, st *store.Store, log *slog.Logger) *Replayer {
+	r := &Replayer{model: model, recordings: map[string]Recording{}, timeouts: map[string]bool{}, store: st, log: log}
 	for _, rec := range recordings {
 		r.recordings[rec.ReportSHA256] = rec
 	}
@@ -106,16 +104,14 @@ func (r *Replayer) read(report string) (triage.Claims, *store.LLMCall, error) {
 	}, err
 }
 
-// record is best effort: the answer is good even if the usage table misses a row.
+// record is best effort: the answer and its label are saved with the extraction, so the
+// usage table may miss a row.
 func (r *Replayer) record(ctx context.Context, req Request, call store.LLMCall) {
-	if r.Store == nil {
-		return
-	}
 	call.Attempt = req.Attempt
 	if call.Model == "" {
 		call.Model = "none"
 	}
-	if err := r.Store.RecordLLMCall(context.WithoutCancel(ctx), req.CaseID, call); err != nil && r.Log != nil {
-		r.Log.Error("record replayed call", "case_id", req.CaseID, "error", err)
+	if err := r.store.RecordLLMCall(context.WithoutCancel(ctx), req.CaseID, call); err != nil {
+		r.log.Error("record replayed call", "case_id", req.CaseID, "error", err)
 	}
 }

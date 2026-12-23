@@ -50,7 +50,7 @@ func Serve(ctx context.Context, cfg config.Server, log *slog.Logger, ln net.List
 		if err != nil {
 			return fmt.Errorf("demo mode: %w", err)
 		}
-		extractor = public.Extractor()
+		extractor = public.Replayer
 		log.Info("demo mode: reports are read from recordings and no model is called", "extractor_setting_ignored", cfg.Extractor)
 	} else if extractor, err = configuredExtractor(cfg, st, log); err != nil {
 		return err

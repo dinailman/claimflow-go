@@ -18,7 +18,7 @@
   </ul>
   <p class="hint">Reports are read from answers that the real model gave when the eval was run. This site never calls a model. One visitor may run {{.Demo.Config.SamplesPerHour}} samples an hour, and all visitors {{.Demo.Config.SamplesPerDay}} a day. Your own invoices work when you <a href="https://github.com/dinailman/claimflow-go#run-locally">run ClaimFlow locally</a>.</p>
   <p class="notice"><strong>The first visit after a quiet period takes about a minute</strong>, because the free host puts the service to sleep when nobody uses it. After that it is quick.</p>
-  <p>How well does the model read reports? <a href="{{.Demo.EvalResultsURL}}">Read the eval results</a>, including the misses.</p>
+  <p>How well does the model read reports? <a href="{{evalResultsURL}}">Read the eval results</a>, including the misses.</p>
 </section>
 {{end}}
 <section aria-labelledby="recent">

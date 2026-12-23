@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/dinailman/claimflow-go/internal/demo"
 	"github.com/dinailman/claimflow-go/internal/extraction"
 	"github.com/dinailman/claimflow-go/internal/store"
 	"github.com/dinailman/claimflow-go/internal/triage"
@@ -30,6 +31,7 @@ var funcs = template.FuncMap{
 	"callLabel":      callLabel,
 	"maxReason":      func() int { return store.MaxReasonLength },
 	"noModelAsked":   func() string { return extraction.NoModelAsked },
+	"evalResultsURL": func() string { return demo.EvalResultsURL },
 }
 
 // dollars formats integer cents without going through floating point.
