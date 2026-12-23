@@ -66,7 +66,11 @@ A recommendation stating that the evidence is missing, weak or conflicting, so t
 
 **Reviewer**:
 The person who decides a case.
-_Avoid_: Admin, operator
+_Avoid_: Admin
+
+**Operator**:
+The person who runs the service: runs migrations and seeding, creates reviewers and deploys, using the owner connection. Not a role in the service itself.
+_Avoid_: Admin
 
 **Decision**:
 A reviewer's final choice to approve a carrier invoice for payment or dispute it. Every case needs one, and it cannot be changed.

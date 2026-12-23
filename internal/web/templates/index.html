@@ -10,7 +10,7 @@
 {{if .Demo}}
 <section class="samples" aria-labelledby="samples">
   <h2 id="samples">Run a sample</h2>
-  <p>One click makes up a carrier invoice and sends it through triage. Each run books its own shipment, so the result never depends on earlier visitors.</p>
+  <p>One click makes up a carrier invoice and sends it through triage. Each run creates a booking of its own, so the result never depends on earlier visitors.</p>
   <ul class="sample-list">
   {{range .Demo.Samples}}
     <li><form method="post" action="/samples/{{.ID}}"><button type="submit" class="sample"><span class="sample-title">{{.Title}}</span><span class="sample-summary">{{.Summary}}</span><span class="sample-source">{{.Source}}</span></button></form></li>
@@ -18,7 +18,7 @@
   </ul>
   <p class="hint">Reports are read from answers that the real model gave when the eval was run. This site never calls a model. One visitor may run {{.Demo.Config.SamplesPerHour}} samples an hour, and all visitors {{.Demo.Config.SamplesPerDay}} a day. Your own invoices work when you <a href="https://github.com/dinailman/claimflow-go#run-locally">run ClaimFlow locally</a>.</p>
   <p class="notice"><strong>The first visit after a quiet period takes about a minute</strong>, because the free host puts the service to sleep when nobody uses it. After that it is quick.</p>
-  <p>How well does the model read reports? <a href="{{evalResultsURL}}">Read the eval results</a>, including the misses.</p>
+  <p>How well does the model read reports? <a href="{{evalResultsURL}}">Read the eval results</a>, case by case.</p>
 </section>
 {{end}}
 <section aria-labelledby="recent">

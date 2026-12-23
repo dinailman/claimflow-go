@@ -34,7 +34,7 @@
 | Shipper's system | Submit a carrier invoice with an `Idempotency-Key`; read cases |
 | Reviewer | Log in; read a case with its evidence; approve or dispute it; log out |
 | Visitor to the public demo | Run a sample; read cases; decide as the published `demo` reviewer |
-| Operator | Run migrations and seeding; create reviewers; run the live eval; deploy |
+| Operator | With the owner connection: run migrations and seeding, create reviewers; run the live eval; deploy |
 
 ## 3. Functional requirements
 
@@ -81,9 +81,9 @@
 - **FR-18 Review pages.** The service shall render a landing page with recent cases and a case page showing the invoice beside its booking, rule flags, the report with the verified quote marked, the extraction, the recommendation, the decision, the audit history and model usage. Pages update by polling while triage runs, keep working through failed polls, and use the same login and decision rules as the API.
 
 ### Demo mode
-- **FR-19 Samples.** With `DEMO_MODE=true`, six samples shall be offered. Each run creates its own booking and goes through the normal submission path; the duplicate sample first submits its own earlier invoice. Reports are read from recorded eval answers, labelled with their model and date; the failure sample is a simulated timeout and says so.
-- **FR-20 Demo rules.** No live model is called and no key is needed. Custom submissions answer 403. Each client may run `DEMO_SAMPLES_PER_HOUR` samples an hour and all clients `DEMO_SAMPLES_PER_DAY` a UTC day, counted in the database. Decisions take one of five fixed reasons. The login page shows the demo account. The service refuses to start if a sample's recording is missing or stale.
-- **FR-21 Client address.** Limits count a client by the address in `CLIENT_IP_HEADER`, or by the connection when the header is unset or unusable. IPv6 addresses count per /64. `GET /v1/whoami` returns the caller's key and the address headers their request arrived with.
+- **FR-19 Samples.** With `DEMO_MODE=true`, six samples shall be offered. Each run creates its own booking and goes through the normal submission path; the duplicate sample first submits its own earlier invoice. Reports are read from recorded eval answers, labelled with their model and date; the label is saved with the extraction and returned with the case. The failure sample is a simulated timeout and says so. The service refuses to start if a recording is not of `GEMINI_MODEL`.
+- **FR-20 Demo rules.** No live model is called and no key is needed. Custom submissions answer 403. Each visitor may run `DEMO_SAMPLES_PER_HOUR` samples an hour, counted in memory, and all visitors together `DEMO_SAMPLES_PER_DAY` a UTC day, counted in the database. Decisions take one of five fixed reasons. The login page shows the demo account. The service refuses to start if a sample's recording is missing or stale.
+- **FR-21 Visitor address.** Limits count a visitor by the address in `CLIENT_IP_HEADER`, or by the connection when the header is unset or unusable. IPv6 addresses count per /64. `GET /v1/whoami` returns the caller's key and the address headers their request arrived with.
 
 ## 4. Non-functional requirements
 
@@ -156,7 +156,7 @@ Go 1.26 with the standard library's HTTP server and `html/template`; pgx 5 and g
 | `cases` | One carrier invoice under review: status, recommendation and reason, whether rules ran, decision, reviewer and reason |
 | `jobs` | The triage queue: state, attempts, run time, lease token and expiry |
 | `idempotency_keys` | Key, content hash and case |
-| `rule_flags`, `extractions` | Triage evidence per case |
+| `rule_flags`, `extractions` | Triage evidence per case; an extraction also says where it came from when no live model gave it |
 | `llm_calls`, `llm_budget_days` | Every model call, and spending per UTC day |
 | `audit_events` | Append-only history of every status change |
 | `reviewers`, `sessions` | Accounts with password hashes; sessions by token hash |
@@ -205,15 +205,15 @@ Errors are one JSON shape, `{"error": "...", "fields": {...}}`: 400 malformed, 4
 
 ## 11. Deployment and operations
 
-- **Render** runs the Docker image on the free plan in Singapore, with the settings in [render.yaml](../render.yaml): health check `/healthz`, port 10000, demo mode on, the stand-in extractor, `CLIENT_IP_HEADER=CF-Connecting-IP`, and a 30-second shutdown delay.
+- **Render** runs the Docker image on the free plan in Singapore, with the settings in [render.yaml](../render.yaml): health check `/healthz`, port 10000, demo mode on, so reports are read from recorded answers and no model is called, `CLIENT_IP_HEADER=CF-Connecting-IP`, and a 30-second shutdown delay.
 - **Neon** runs PostgreSQL 18 in Singapore with two branches, `staging` and `production`. Migrations and seeding run from the operator's machine with the owner connection, on staging first, and before the push that needs them.
 - The [deployment wizard](../scripts/deploy-wizard.sh) walks through a fresh setup and keeps secrets in `~/.config/claimflow/deploy.env`.
 - Checked live on 2026-12-22: samples, demo login and a decision; custom submissions refused; the service and the database sleep when idle and wake on the next visit; a forged visitor address does not change the client key.
 
 ## 12. Testing and verification
 
-- **52 test functions with no dependencies**, including the triage policy against every combination of evidence.
-- **116 against a real PostgreSQL**, each in its own migrated database, mostly through the HTTP API with the model replaced by a local Gemini stub. They cover idempotency under concurrency, duplicate ordering, lease recovery and late results, retries and shutdown, every model failure, the budget, decisions under concurrency, login limits, cross-site refusal, the demo, and that the audit log refuses changes even from the owner.
+- **48 test functions with no dependencies**, including the triage policy against every combination of evidence.
+- **120 against a real PostgreSQL**, each in its own migrated database, mostly through the HTTP API with the model replaced by a local Gemini stub. They cover idempotency under concurrency, duplicate ordering, lease recovery and late results, retries and shutdown, every model failure, the budget, decisions under concurrency, login limits, cross-site refusal, the demo, and that the audit log refuses changes even from the owner.
 - **The eval**, replayed in CI from recordings of the real model, with a 92% minimum for category accuracy.
 - GitHub Actions runs formatting, vet, the build, both suites under `-race`, the eval replay and a boot of the shipped image. The pages were checked in Chromium at desktop and phone width.
 
@@ -221,7 +221,7 @@ Errors are one JSON shape, `{"error": "...", "fields": {...}}`: 400 malformed, 4
 
 - The eval has 25 synthetic cases; a perfect first score means the set should grow harder before it can rank models.
 - The model's confidence is nearly always 0.95 or 1.0, so the 0.7 threshold rarely matters; the quote check carries the weight.
-- Hourly limits are counted in memory and reset on restart.
+- The hourly sample limit is counted in memory, so it resets on every restart and, because the free host sleeps after 15 idle minutes, is per wake-up on a quiet site. A run refused by the daily limit still uses an hourly slot.
 - While two deploys overlap, a job queued by one process can wait for the next submission or restart.
 - Free hosting adds a cold start of about a minute after idle periods.
 

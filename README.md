@@ -91,7 +91,7 @@ Every response is saved in `evals/recordings`, good or bad. CI replays them thro
 - **The audit log is append-only, not tamper-proof.** The service account has no right to change it, and a trigger refuses updates and deletes for every role, the owner included. The owner could still drop the trigger. Tamper evidence would need hash chaining or an external log.
 - **PostgreSQL, not Kafka.** Hundreds of cases a day do not justify a broker, and one database gives the case and its job one transaction. Past one database's throughput, an outbox feeding a broker would be the next step.
 - **The quote check proves presence, not relevance.** A verified quote is in the report; whether it supports the category is for the eval to measure and the reviewer to judge.
-- **Limits live partly in memory.** The hourly per-visitor limits reset when the service restarts; the daily total is counted in the database, so it does not.
+- **The hourly limit lives in memory.** It resets whenever the service restarts, and the free host sleeps after 15 idle minutes, so on a quiet site a visitor's 10 samples are per wake-up rather than per hour. The daily total is counted in the database and survives both. The hourly limit is checked first, so a run refused by the daily limit still uses one of the visitor's hourly runs.
 
 ## Run locally
 
@@ -105,7 +105,7 @@ make test-integration  # starts PostgreSQL in Docker
 
 PostgreSQL is published on port 15440; if that is taken, set another, for example `POSTGRES_PORT=15441` in `.env`. [.env.example](.env.example) lists every setting, and `make up` passes each one on from the environment or `.env`.
 
-Submit an invoice, then read the case it creates. Resending with the same `Idempotency-Key` returns the same case; different content under it is refused. Every field is required, and USD is the only currency accepted.
+Submit an invoice, then read the case it creates. Resending with the same `Idempotency-Key` returns the same case; different content under it is refused. Every field except `exception_report` is required, and USD is the only currency accepted.
 
 ```bash
 curl -i localhost:8090/v1/cases -H 'Idempotency-Key: my-first-submission' \
@@ -141,7 +141,7 @@ curl -b cookies.txt -X POST localhost:8090/v1/logout
 
 With `DEMO_MODE=true` (off by default) the service becomes the public demo:
 
-- The landing page offers six samples: a clean invoice, an exact duplicate, an overcharge, damage, conflicting evidence and an LLM failure. Each run books a shipment of its own and sends its invoice through the normal path, so the result never depends on earlier visitors. The duplicate sample first submits its own earlier invoice.
+- The landing page offers six samples: a clean invoice, an exact duplicate, an overcharge, damage, conflicting evidence and an LLM failure. Each run creates a booking of its own and sends its invoice through the normal path, so the result never depends on earlier visitors. The duplicate sample first submits its own earlier invoice.
 - Reports are read from the recorded eval answers. The LLM failure is a simulated timeout and says so. No `GEMINI_API_KEY` is needed.
 - `POST /v1/cases` answers 403; custom invoices work locally. Samples are `GET /v1/samples` and `POST /v1/samples/{id}`.
 - A visitor may run 10 samples an hour (`DEMO_SAMPLES_PER_HOUR`) and all visitors together 200 a UTC day (`DEMO_SAMPLES_PER_DAY`).
@@ -177,11 +177,11 @@ To set it up from scratch, run the wizard in your own terminal:
 bash scripts/deploy-wizard.sh
 ```
 
-It walks through the Neon project, the restricted `claimflow_app` account, migrations and seed data, the GitHub push and the Render service, then checks the live site. Secrets are kept in `~/.config/claimflow/deploy.env`, never in the repository.
+It walks through the Neon project, the restricted `claimflow_app` account, migrations and seed data, your reviewer account, the push of `main` to GitHub, the Render service and the public demo account, then runs a sample on the live site. Secrets are kept in `~/.config/claimflow/deploy.env`, never in the repository.
 
 Things learned while deploying:
 
-- **Run migrations before pushing.** Render deploys a push to `main` at once, and new code may need the new tables. Adding tables does not disturb the running version.
+- **Run migrations before pushing.** Render deploys a push to `main` at once, and new code may need the new tables. Adding tables or nullable columns does not disturb the running version.
 - **A service created by hand in Render does not read `render.yaml`.** Its settings are entered in the dashboard; check them after each change, because a missing `DEMO_MODE` silently means demo mode is off.
 - **Let the pool close idle connections.** The app's connection string carries `pool_max_conn_idle_time=1m`, so Neon can scale to zero. An open Neon console tab can keep it awake too.
 - **Create the demo account once,** with the owner connection from your machine:
@@ -195,7 +195,7 @@ REVIEWER_PASSWORD='<the value of DEMO_REVIEWER_PASSWORD>' go run ./cmd/claimflow
 
 168 test functions, most with subtests, all run under `-race`:
 
-- **52 need nothing:** no database, network or key. They include the triage policy, tried against every combination of evidence to prove that approval needs clean evidence, that an unverified quote never supports a dispute, and that an exact duplicate is always disputed.
-- **116 run against a real PostgreSQL**, each in its own migrated database. Most go through the HTTP API with only the model replaced by a local stub that speaks Gemini's protocol; the schema tests talk to the database directly, as both accounts. Among them: fifty simultaneous submissions with one key create one case; simultaneous invoices flag only the later one; an expired lease is recovered and the old worker's result rejected; two simultaneous decisions give one success and one 409; the audit log refuses updates and deletes even for the owner; and every kind of model failure still reaches a reviewer.
+- **48 need nothing:** no database, network or key. They include the triage policy, tried against every combination of evidence to prove that approval needs clean evidence, that an unverified quote never supports a dispute, and that an exact duplicate is always disputed.
+- **120 run against a real PostgreSQL**, each in its own migrated database. Most go through the HTTP API with only the model replaced by a local stub that speaks Gemini's protocol; the schema tests talk to the database directly, as both accounts. Among them: fifty simultaneous submissions with one key create one case; simultaneous invoices flag only the later one; an expired lease is recovered and the old worker's result rejected; two simultaneous decisions give one success and one 409; the audit log refuses updates and deletes even for the owner; and every kind of model failure still reaches a reviewer.
 
 GitHub Actions runs formatting, vet, the build, both suites, the eval replay, and a boot of the shipped Docker image. The review pages were also checked in a real Chromium at desktop and phone width.
