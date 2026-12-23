@@ -266,7 +266,8 @@ to_clipboard() {
 
 run_wizard() {
 
-TOTAL_STAGES=7
+TOTAL_STAGES=8
+MIGRATED=0
 
 for tool in go git python3 psql curl; do
   command -v "$tool" >/dev/null 2>&1 || { warn "$tool is required but not installed"; exit 1; }
@@ -334,6 +335,7 @@ if confirm "Run migrate and seed against Neon now?"; then
     exit 1
   fi
   say "claimflow_app is refused when it tries to delete audit history, as intended."
+  MIGRATED=1
 else
   SKIPPED+=("migrate and seed: re-run the wizard")
 fi
@@ -369,18 +371,31 @@ say "Checking that nothing secret is in what would be pushed..."
 if git ls-files --error-unmatch .env >/dev/null 2>&1; then
   warn ".env is tracked by git. Remove it from git before pushing."; exit 1
 fi
+# The history is written to a file first: piped into grep, a git failure (such as a missing
+# branch) would look the same as finding nothing, and the scan would report clean.
+history=$(mktemp)
+if ! git log main -p > "$history"; then
+  rm -f "$history"; warn "Could not read the history of main, so it was not scanned. Do not push."; exit 1
+fi
+# in_history ARGS... succeeds on a match and fails on none. A failing grep stops the wizard,
+# because it would otherwise pass for a clean history.
+in_history() {
+  local rc=0
+  grep -q "$@" "$history" || rc=$?
+  if (( rc > 1 )); then rm -f "$history"; warn "Scanning the history failed. Do not push."; exit 1; fi
+  return "$rc"
+}
 leaks=0
 for value in "$(_existing GEMINI_API_KEY 2>/dev/null || true)" \
              "$(ENV_FILE="$REPO_DIR/.env" _existing GEMINI_API_KEY 2>/dev/null || true)" \
              "$NEON_OWNER_URL" "$NEON_APP_URL"; do
   [[ -z "$value" ]] && continue
-  # grep must read everything: with -q it would stop early, git would die of SIGPIPE, and
-  # pipefail would turn a match into a failure.
-  if git log integration/mvp -p | grep -F -- "$value" >/dev/null; then leaks=1; fi
+  if in_history -F -- "$value"; then leaks=1; fi
 done
-if git log integration/mvp -p | grep -E 'AIza[0-9A-Za-z_-]{30,}' >/dev/null; then leaks=1; fi
+if in_history -E 'AIza[0-9A-Za-z_-]{30,}'; then leaks=1; fi
+rm -f "$history"
 if (( leaks )); then warn "A secret is in the git history. Do not push; ask for help."; exit 1; fi
-say "No API key, .env or Neon credentials in the history of integration/mvp."
+say "No API key, .env or Neon credentials in the history of main."
 open_url "https://github.com/new"
 step "Repository name: claimflow-go. Visibility: Public."
 step "Leave README, .gitignore and licence unticked, so the repository is empty."
@@ -397,12 +412,16 @@ if git remote get-url origin >/dev/null 2>&1; then
 else
   git remote add origin "$GITHUB_REPO_URL"
 fi
-say "This publishes the branch integration/mvp as main. Uncommitted edits stay local."
-if confirm "Push integration/mvp to $GITHUB_REPO_URL as main?"; then
-  git push -u origin integration/mvp:main
+say "This publishes the branch main. Uncommitted edits stay local."
+note "Render deploys every push to main at once, and new code may need new tables."
+if (( ! MIGRATED )); then
+  warn "Migrations did not run in stage 3, so the push is not offered. Re-run the wizard."
+  SKIPPED+=("push: run the migrations first, then git push -u origin main")
+elif confirm "Push main to $GITHUB_REPO_URL?"; then
+  git push -u origin main
   say "Pushed. GitHub Actions now runs the CI checks."
 else
-  SKIPPED+=("push: git push -u origin integration/mvp:main")
+  SKIPPED+=("push: git push -u origin main")
 fi
 pause "Press Enter for the next stage"
 
@@ -430,9 +449,36 @@ while true; do
   warn "Expected an address like https://claimflow-abcd.onrender.com"
 done
 write_env RENDER_URL "$RENDER_URL"
-pause "Press Enter for the last stage"
+pause "Press Enter for the next stage"
 
 # ── 7 ─────────────────────────────────────────────────────────────────────
+stage "The public demo account"
+say "The live site runs in demo mode: visitors run samples and decide them as one"
+say "shared reviewer, demo, whose password the login page and the README show."
+warn "This password is public by design. Do not reuse one you use anywhere else."
+while true; do
+  ask DEMO_REVIEWER_PASSWORD "Demo password (at least 12 characters, shown to everyone):"
+  (( ${#DEMO_REVIEWER_PASSWORD} >= 12 )) && break
+  warn "At least 12 characters, please."
+done
+write_env DEMO_REVIEWER_PASSWORD "$DEMO_REVIEWER_PASSWORD"
+if REVIEWER_PASSWORD="$DEMO_REVIEWER_PASSWORD" claimflow create-reviewer demo; then
+  say "Reviewer demo created."
+else
+  warn "Not created. If demo already exists with this password, that's fine."
+fi
+open_url "https://dashboard.render.com"
+step "Open the claimflow service, then Environment."
+step "Make sure these are set, adding any that are missing:"
+note "  DEMO_MODE=true"
+note "  DEMO_REVIEWER_USERNAME=demo"
+note "  DEMO_REVIEWER_PASSWORD=$DEMO_REVIEWER_PASSWORD"
+note "  CLIENT_IP_HEADER=CF-Connecting-IP"
+note "A missing DEMO_MODE silently means demo mode is off."
+step "Save, choosing to deploy the change, and wait until the service shows 'Live' again."
+pause "Press Enter for the last stage"
+
+# ── 8 ─────────────────────────────────────────────────────────────────────
 stage "Check that it works"
 say "Waiting for the service. A sleeping free service takes about a minute to wake."
 if curl -fsS --retry 30 --retry-delay 5 --retry-all-errors --max-time 20 "$RENDER_URL/healthz" >/dev/null; then
@@ -442,14 +488,13 @@ else
 fi
 status=$(curl -s -o /dev/null -w '%{http_code}' "$RENDER_URL/")
 [[ "$status" == 200 ]] && say "Landing page loads." || warn "The landing page answered $status."
-key="wizard-$(date +%s)"
-case_id=$(curl -s "$RENDER_URL/v1/cases" -H "Idempotency-Key: $key" \
-  -d '{"booking_reference":"BK-1005","invoice_number":"WIZ-'"$key"'","invoice_cents":87500,"currency":"USD"}' \
+# Demo mode refuses custom invoices, so the check runs a sample, as a visitor would.
+case_id=$(curl -s -X POST "$RENDER_URL/v1/samples/clean-invoice" \
   | python3 -c 'import sys,json; print(json.load(sys.stdin).get("id",""))' 2>/dev/null || true)
 if [[ -z "$case_id" ]]; then
-  warn "Submitting a test invoice failed. Check the Logs tab on Render."; exit 1
+  warn "Running the clean-invoice sample failed. Check DEMO_MODE and the Logs tab on Render."; exit 1
 fi
-say "Submitted a test invoice: case $case_id"
+say "Ran the clean-invoice sample: case $case_id"
 recommendation=""
 for _ in $(seq 1 30); do
   recommendation=$(curl -s "$RENDER_URL/v1/cases/$case_id" \
@@ -457,13 +502,15 @@ for _ in $(seq 1 30); do
   [[ -n "$recommendation" ]] && break
   sleep 2
 done
-if [[ -n "$recommendation" ]]; then
-  say "Triaged on Render with Neon: recommendation $recommendation."
+if [[ "$recommendation" == approve ]]; then
+  say "Triaged on Render with Neon: recommendation approve, as expected."
+elif [[ -n "$recommendation" ]]; then
+  warn "The clean invoice was recommended $recommendation, not approve. Check the Logs tab on Render."
 else
   warn "The case was not triaged within a minute. Check the Logs tab on Render."
 fi
-say "Open $RENDER_URL/cases/$case_id and log in as $REVIEWER_USERNAME to decide it."
-note "Still to do: check the visitor-address header, and that Neon scales to zero when idle."
+say "Open $RENDER_URL/cases/$case_id and log in as demo, or as $REVIEWER_USERNAME, to decide it."
+note "Still to do: check that Neon scales to zero when idle."
 pause "Press Enter to finish"
 
 finish
