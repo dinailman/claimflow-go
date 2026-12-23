@@ -9,3 +9,5 @@
 # Answers to practice cases, which change with every prompt that is tried
 /evals/practice-recordings/
 .neon
+# Planning notes: the spec and tickets, kept locally
+/.scratch/

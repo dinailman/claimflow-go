@@ -7,7 +7,7 @@
 | Owner | dinailman |
 | Repository | `github.com/dinailman/claimflow-go` |
 | Live | https://claimflow-go.onrender.com |
-| Related | [README](../README.md), [Glossary](../GLOSSARY.md), [ADRs](adr), [Spec and tickets](../.scratch/claimflow-mvp) |
+| Related | [README](../README.md), [Glossary](../GLOSSARY.md), [ADRs](adr) |
 
 ## 1. Purpose and scope
 
@@ -226,6 +226,8 @@ Errors are one JSON shape, `{"error": "...", "fields": {...}}`: 400 malformed, 4
 - Free hosting adds a cold start of about a minute after idle periods.
 
 ## 14. Traceability
+
+Tickets 01 to 11 were planned in a local spec that is not published.
 
 | Requirement | Ticket |
 | --- | --- |
