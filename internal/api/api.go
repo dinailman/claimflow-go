@@ -28,8 +28,6 @@ type API struct {
 	Auth  *auth.Auth
 	// MaxReportChars is the longest exception report a submission may carry.
 	MaxReportChars int
-	// ClientIPHeader is the proxy header that names the client, as in ratelimit.ClientKey.
-	ClientIPHeader string
 	// Demo is nil unless this is the public demo. In demo mode visitors run samples and
 	// cannot submit invoices, and a decision's reason must be one of a fixed list.
 	Demo *demo.Demo
@@ -55,7 +53,7 @@ func (a *API) Handler() http.Handler {
 		mux.HandleFunc("POST /v1/samples/{id}", a.runSample)
 	}
 	// The pages change things too, so they sit behind the same cross-site protection.
-	web.New(a.Store, a.Auth, a.Log, a.Demo, a.ClientIPHeader).Routes(mux)
+	web.New(a.Store, a.Auth, a.Log, a.Demo).Routes(mux)
 
 	// Browsers attach the session cookie to requests that other sites make, so those are
 	// refused. Clients that are not browsers send no origin and are unaffected.

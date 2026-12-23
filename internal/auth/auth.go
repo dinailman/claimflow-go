@@ -77,10 +77,16 @@ func New(st *store.Store, clientIPHeader string) *Auth {
 	}
 }
 
+// ClientKey identifies who sent r, for counting against a limit. Every limit uses it, so
+// that all of them trust the same proxy header; see ratelimit.ClientKey.
+func (a *Auth) ClientKey(r *http.Request) string {
+	return ratelimit.ClientKey(r, a.clientIPHeader)
+}
+
 // LogIn checks the password and sets the session cookie. It returns ErrBadCredentials or
 // a TooManyAttemptsError if the login is refused.
 func (a *Auth) LogIn(w http.ResponseWriter, r *http.Request, username, plain string) (store.Reviewer, error) {
-	if ok, retryAfter := a.attempts.Allow(ratelimit.ClientKey(r, a.clientIPHeader)); !ok {
+	if ok, retryAfter := a.attempts.Allow(a.ClientKey(r)); !ok {
 		return store.Reviewer{}, TooManyAttemptsError{RetryAfter: retryAfter}
 	}
 	reviewer, err := a.check(r.Context(), username, plain)

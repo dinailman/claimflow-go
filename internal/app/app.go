@@ -77,7 +77,6 @@ func Serve(ctx context.Context, cfg config.Server, log *slog.Logger, ln net.List
 			Store: st, Wake: workers.Wake, Log: log,
 			MaxReportChars: cfg.ReportMaxChars,
 			Auth:           auth.New(st, cfg.ClientIPHeader),
-			ClientIPHeader: cfg.ClientIPHeader,
 			Demo:           public,
 		}).Handler(),
 		ReadHeaderTimeout: 5 * time.Second,

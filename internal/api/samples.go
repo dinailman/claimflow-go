@@ -27,7 +27,7 @@ func (a *API) listSamples(w http.ResponseWriter, _ *http.Request) {
 }
 
 func (a *API) runSample(w http.ResponseWriter, r *http.Request) {
-	caseID, err := a.Demo.Run(r.Context(), r.PathValue("id"), ratelimit.ClientKey(r, a.ClientIPHeader))
+	caseID, err := a.Demo.Run(r.Context(), r.PathValue("id"), a.Auth.ClientKey(r))
 	if limit, ok := errors.AsType[demo.LimitError](err); ok {
 		ratelimit.SetRetryAfter(w, limit.RetryAfter)
 		a.writeJSON(w, http.StatusTooManyRequests, errorBody{Error: limit.Message})
@@ -62,5 +62,5 @@ func (a *API) whoami(w http.ResponseWriter, r *http.Request) {
 	a.writeJSON(w, http.StatusOK, struct {
 		Client  string              `json:"client"`
 		Headers map[string][]string `json:"headers"`
-	}{ratelimit.ClientKey(r, a.ClientIPHeader), headers})
+	}{a.Auth.ClientKey(r), headers})
 }

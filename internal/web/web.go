@@ -31,15 +31,13 @@ type Pages struct {
 	log   *slog.Logger
 	pages map[string]*template.Template
 	// demo is nil unless this is the public demo.
-	demo           *demo.Demo
-	clientIPHeader string
+	demo *demo.Demo
 }
 
 // New parses the embedded templates, so a broken template stops the service at start-up
-// instead of failing on a request. d is nil outside demo mode; clientIPHeader is as in
-// ratelimit.ClientKey.
-func New(st *store.Store, a *auth.Auth, log *slog.Logger, d *demo.Demo, clientIPHeader string) *Pages {
-	p := &Pages{store: st, auth: a, log: log, demo: d, clientIPHeader: clientIPHeader, pages: map[string]*template.Template{}}
+// instead of failing on a request. d is nil outside demo mode.
+func New(st *store.Store, a *auth.Auth, log *slog.Logger, d *demo.Demo) *Pages {
+	p := &Pages{store: st, auth: a, log: log, demo: d, pages: map[string]*template.Template{}}
 	for _, name := range []string{"index", "case", "login", "error"} {
 		p.pages[name] = template.Must(template.New(name+".html").Funcs(funcs).
 			ParseFS(files, "templates/base.html", "templates/"+name+".html"))
