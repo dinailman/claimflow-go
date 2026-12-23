@@ -13,9 +13,12 @@ import (
 
 // Providers of the calls that a Replayer records, in place of "gemini".
 const (
-	providerRecorded  = "recorded"
-	providerSimulated = "simulated"
+	ProviderRecorded  = "recorded"
+	ProviderSimulated = "simulated"
 )
+
+// NoModelAsked ends every description of an answer that no live model gave.
+const NoModelAsked = "No model was asked."
 
 // simulatedTimeoutLatency is what a timeout looks like in the usage table: the time the
 // service waits for a model by default.
@@ -85,7 +88,7 @@ func (r *Replayer) read(report string) (triage.Claims, *store.LLMCall, error) {
 	if r.timeouts[key] {
 		failure := &Failure{outcome: timedOut, simulated: true}
 		return triage.Claims{}, &store.LLMCall{
-			Provider: providerSimulated, Outcome: string(failure.outcome), LatencyMS: int(simulatedTimeoutLatency.Milliseconds()),
+			Provider: ProviderSimulated, Outcome: string(failure.outcome), LatencyMS: int(simulatedTimeoutLatency.Milliseconds()),
 		}, backoff.Permanent(failure)
 	}
 	rec, ok := r.recordings[key]
@@ -99,7 +102,7 @@ func (r *Replayer) read(report string) (triage.Claims, *store.LLMCall, error) {
 	claims.Source = RecordedSource(rec.Model, rec.RecordedAt)
 	recordedAt := rec.RecordedAt
 	return claims, &store.LLMCall{
-		Provider: providerRecorded, Model: rec.Model, Outcome: call.Outcome,
+		Provider: ProviderRecorded, Model: rec.Model, Outcome: call.Outcome,
 		InputTokens: call.InputTokens, OutputTokens: call.OutputTokens, CostMicroUSD: call.CostMicroUSD,
 		LatencyMS: int(call.Latency.Milliseconds()), RecordedAt: &recordedAt,
 	}, err

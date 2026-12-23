@@ -72,7 +72,7 @@ func (f *Failure) err() error {
 func FailureReason(err error) string {
 	if f, ok := errors.AsType[*Failure](err); ok {
 		if f.simulated {
-			return "Simulated: " + failures[f.outcome].reason + " No model was asked."
+			return "Simulated: " + failures[f.outcome].reason + " " + NoModelAsked
 		}
 		return failures[f.outcome].reason
 	}

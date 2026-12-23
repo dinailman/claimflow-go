@@ -197,7 +197,7 @@ func TestSamplesAreListed(t *testing.T) {
 	for _, s := range list.Samples {
 		switch s.ID {
 		case "damage":
-			if !strings.Contains(s.Source, "recorded from gemini-3.5-flash-lite on 2026-12-18") {
+			if !strings.Contains(s.Source, recordedLabel) {
 				t.Errorf("want the recording named, got %q", s.Source)
 			}
 		case "llm-failure":
@@ -375,7 +375,7 @@ func TestLandingOffersTheSamplesBeforeTheCases(t *testing.T) {
 
 	p.mustContain(t, "Clean invoice", "Exact duplicate", "Overcharge", "Damage", "Conflicting evidence", "LLM failure",
 		`action="/samples/clean-invoice"`, `action="/samples/llm-failure"`,
-		"recorded from gemini-3.5-flash-lite on 2026-12-18", "Simulated: the model call times out",
+		recordedLabel, "Simulated: the model call times out. No model was asked.",
 		"https://github.com/dinailman/claimflow-go/blob/main/evals/results.md",
 		"about a minute")
 	if samples, cases := strings.Index(p.body, `action="/samples/clean-invoice"`), strings.Index(p.body, `id="recent"`); samples < 0 || cases < samples {
@@ -401,7 +401,7 @@ func TestRunningASampleFromThePageShowsALabelledCase(t *testing.T) {
 
 	p := browse(t, app, "/cases/"+id, nil, nil)
 
-	p.mustContain(t, "Suggests Dispute", "Damage", "Replayed, recorded from gemini-3.5-flash-lite on 2026-12-18", "answered", "$0.00")
+	p.mustContain(t, "Suggests Dispute", "Damage", recordedLabel, "answered", "$0.00")
 
 	failed := browse(t, app, "/samples/llm-failure", nil, url.Values{}).header.Get("Location")
 	app.WaitForTriage(strings.TrimPrefix(failed, "/cases/"))

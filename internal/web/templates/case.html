@@ -99,7 +99,7 @@
 <section class="panel" aria-labelledby="extraction">
   <h2 id="extraction">Extraction</h2>
   <p class="eyebrow">What the report says, not what to do about it</p>
-  {{with .Case.Extraction}}{{if .Source}}<p class="notice"><strong>{{.Source}}.</strong> No live model was asked for this case.</p>{{end}}{{end}}
+  {{with .Case.Extraction}}{{if .Source}}<p class="notice"><strong>{{.Source}}.</strong> {{noModelAsked}}</p>{{end}}{{end}}
   {{with .Case.Extraction}}
     {{if .FailureReason}}
       <p class="error"><span aria-hidden="true">!</span> <strong>The report could not be read automatically.</strong> {{.FailureReason}}</p>

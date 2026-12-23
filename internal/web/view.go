@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/dinailman/claimflow-go/internal/demo"
+	"github.com/dinailman/claimflow-go/internal/extraction"
 	"github.com/dinailman/claimflow-go/internal/store"
 	"github.com/dinailman/claimflow-go/internal/triage"
 )
@@ -29,6 +29,7 @@ var funcs = template.FuncMap{
 	"outcome":        outcomeLabel,
 	"callLabel":      callLabel,
 	"maxReason":      func() int { return store.MaxReasonLength },
+	"noModelAsked":   func() string { return extraction.NoModelAsked },
 }
 
 // dollars formats integer cents without going through floating point.
@@ -205,10 +206,10 @@ func outcomeLabel(o string) string { return strings.ReplaceAll(o, "_", " ") }
 // answer is never presented as a live call.
 func callLabel(c store.LLMCall) string {
 	switch {
-	case c.Provider == "recorded" && c.RecordedAt != nil:
-		return "Replayed, " + demo.RecordedLabel(c.Model, *c.RecordedAt)
-	case c.Provider == "simulated":
-		return "Simulated, no model was asked"
+	case c.Provider == extraction.ProviderRecorded && c.RecordedAt != nil:
+		return extraction.RecordedSource(c.Model, *c.RecordedAt)
+	case c.Provider == extraction.ProviderSimulated:
+		return "Simulated. " + extraction.NoModelAsked
 	}
 	return c.Provider + " " + c.Model
 }

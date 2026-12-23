@@ -77,15 +77,15 @@ func New(cfg Config, st *store.Store, wake func(), log *slog.Logger) (*Demo, err
 	for i, s := range samples {
 		switch {
 		case s.report == "":
-			samples[i].Source = "No exception report, so no model is involved."
+			samples[i].Source = "No exception report. " + extraction.NoModelAsked
 		case s.simulatedTimeout:
-			samples[i].Source = "Simulated: the model call times out. No model is asked."
+			samples[i].Source = "Simulated: the model call times out. " + extraction.NoModelAsked
 		default:
 			if err := replayer.Check(s.report); err != nil {
 				return nil, fmt.Errorf("sample %s: %w", s.ID, err)
 			}
 			rec, _ := replayer.Recording(s.report)
-			samples[i].Source = "Extraction " + RecordedLabel(rec.Model, rec.RecordedAt) + "."
+			samples[i].Source = extraction.RecordedSource(rec.Model, rec.RecordedAt) + "."
 		}
 	}
 	replayer.Store, replayer.Log = st, log
@@ -93,11 +93,6 @@ func New(cfg Config, st *store.Store, wake func(), log *slog.Logger) (*Demo, err
 		Samples: samples, Config: cfg, store: st, wake: wake, replayer: replayer,
 		hourly: ratelimit.New(cfg.SamplesPerHour, time.Hour),
 	}, nil
-}
-
-// RecordedLabel is how an answer taken from a recording is described wherever it is shown.
-func RecordedLabel(model string, at time.Time) string {
-	return "recorded from " + model + " on " + at.UTC().Format(time.DateOnly)
 }
 
 // Extractor reads reports by replaying the recordings, and records each replay as a model
