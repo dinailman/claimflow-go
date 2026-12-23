@@ -2,6 +2,7 @@ package web
 
 import (
 	"errors"
+	"fmt"
 	"net/http"
 	"net/url"
 	"slices"
@@ -203,7 +204,7 @@ func (p *Pages) decide(w http.ResponseWriter, r *http.Request) {
 		return
 	case alreadyDecided:
 		status = http.StatusConflict
-		form = formView{} // the notice depends on who decided, which is read below
+		form = formView{} // the notice names who decided, which is read below
 	case errors.Is(err, store.ErrNotTriaged):
 		status = http.StatusConflict
 		form.Notice = "This case has not finished triage, so it cannot be decided yet."
@@ -221,12 +222,11 @@ func (p *Pages) decide(w http.ResponseWriter, r *http.Request) {
 		p.caseFailure(w, r, err)
 		return
 	}
+	// Naming the reviewer and the time is true for everyone. Comparing accounts is not: on the
+	// shared demo account, another visitor's decision would look like your own.
 	if alreadyDecided && v.Decided != nil {
-		v.Form.Notice = "Someone else decided this case while you were reading it. Their decision is shown and cannot be changed."
-		// Likely a second try, after the answer to the first was lost.
-		if v.Decided.Actor == reviewer.Actor() {
-			v.Form.Notice = "You already decided this case. Your first decision is shown and cannot be changed."
-		}
+		v.Form.Notice = fmt.Sprintf("%s decided this case on %s. That decision is shown and cannot be changed.",
+			actorLabel(v.Decided.Actor), when(v.Decided.At))
 	}
 	if isHTMX(r) {
 		p.render(w, status, "case", "live", v)

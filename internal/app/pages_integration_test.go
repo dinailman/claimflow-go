@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/dinailman/claimflow-go/internal/apptest"
 )
@@ -371,7 +372,7 @@ func TestDecidingOnThePage(t *testing.T) {
 		browse(t, app, "/cases/"+id, session, nil).mustContain(t, "Override: this went against the recommendation", "Carrier &lt;i&gt;admitted&lt;/i&gt; the error")
 	})
 
-	t.Run("a case someone else decided shows their decision", func(t *testing.T) {
+	t.Run("a case someone else decided says who decided it and when", func(t *testing.T) {
 		id := triagedCase(t, app, "approve")
 		other := logInOnPage(t, app, "bo")
 		browse(t, app, "/cases/"+id+"/decision", other, url.Values{"decision": {"approve"}}, htmx...)
@@ -381,12 +382,13 @@ func TestDecidingOnThePage(t *testing.T) {
 		if p.status != http.StatusConflict {
 			t.Fatalf("want 409, got %d", p.status)
 		}
-		p.mustContain(t, "Someone else decided this case", "Approved", "Reviewer bo")
+		p.mustContain(t, "Reviewer bo decided this case on "+time.Now().UTC().Format("2 Jan 2006"), "Approved")
 		p.mustNotContain(t, "Reviewer ana")
 	})
 
-	// This is what a reviewer does after the answer to a decision was lost on the way.
-	t.Run("deciding again is told that the first decision counts", func(t *testing.T) {
+	// This is what a reviewer does after the answer to a decision was lost on the way, and
+	// what a second visitor on the shared demo account sees. The notice must be true for both.
+	t.Run("deciding again on the same account says who decided and when", func(t *testing.T) {
 		id := triagedCase(t, app, "approve")
 		browse(t, app, "/cases/"+id+"/decision", session, url.Values{"decision": {"approve"}}, htmx...)
 
@@ -395,8 +397,8 @@ func TestDecidingOnThePage(t *testing.T) {
 		if p.status != http.StatusConflict {
 			t.Fatalf("want 409, got %d", p.status)
 		}
-		p.mustContain(t, "You already decided this case", "Approved", "Reviewer ana")
-		p.mustNotContain(t, "Someone else")
+		p.mustContain(t, "Reviewer ana decided this case on "+time.Now().UTC().Format("2 Jan 2006"), "Approved")
+		p.mustNotContain(t, "You already decided", "Someone else")
 	})
 
 	t.Run("logged out, a decision goes to the login page", func(t *testing.T) {
