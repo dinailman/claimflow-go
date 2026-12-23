@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/dinailman/claimflow-go/internal/backoff"
+	"github.com/dinailman/claimflow-go/internal/config"
 	"github.com/dinailman/claimflow-go/internal/store"
 	"github.com/dinailman/claimflow-go/internal/triage"
 )
@@ -19,10 +20,6 @@ const (
 
 // NoModelAsked ends every description of an answer that no live model gave.
 const NoModelAsked = "No model was asked."
-
-// simulatedTimeoutLatency is what a timeout looks like in the usage table: the time the
-// service waits for a model by default.
-const simulatedTimeoutLatency = 15 * time.Second
 
 // Replayer is the extractor of the public demo. It reads a report by repeating the
 // answer that the real model once gave to exactly that report, so a visitor causes no live
@@ -87,8 +84,9 @@ func (r *Replayer) read(report string) (triage.Claims, *store.LLMCall, error) {
 	key := reportHash(report)
 	if r.timeouts[key] {
 		failure := &Failure{outcome: timedOut, simulated: true}
+		// In the usage table it looks as if the service waited as long as it does by default.
 		return triage.Claims{}, &store.LLMCall{
-			Provider: ProviderSimulated, Outcome: string(failure.outcome), LatencyMS: int(simulatedTimeoutLatency.Milliseconds()),
+			Provider: ProviderSimulated, Outcome: string(failure.outcome), LatencyMS: int(config.DefaultLLMTimeout.Milliseconds()),
 		}, backoff.Permanent(failure)
 	}
 	rec, ok := r.recordings[key]
