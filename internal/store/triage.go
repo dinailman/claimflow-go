@@ -79,11 +79,12 @@ func (s *Store) SaveTriage(ctx context.Context, job Job, result triage.Result) e
 func saveExtraction(ctx context.Context, tx pgx.Tx, caseID string, e triage.Extraction) error {
 	var err error
 	if e.FailureReason != "" {
-		_, err = tx.Exec(ctx, `INSERT INTO extractions (case_id, failure_reason) VALUES ($1, $2)`, caseID, e.FailureReason)
+		_, err = tx.Exec(ctx, `INSERT INTO extractions (case_id, failure_reason, source) VALUES ($1, $2, NULLIF($3, ''))`,
+			caseID, e.FailureReason, e.Source)
 	} else {
 		_, err = tx.Exec(ctx, `
-			INSERT INTO extractions (case_id, category, quoted_clause, quote_verified, confidence)
-			VALUES ($1, $2, $3, $4, $5)`, caseID, e.Category, e.QuotedClause, e.QuoteVerified, e.Confidence)
+			INSERT INTO extractions (case_id, category, quoted_clause, quote_verified, confidence, source)
+			VALUES ($1, $2, $3, $4, $5, NULLIF($6, ''))`, caseID, e.Category, e.QuotedClause, e.QuoteVerified, e.Confidence, e.Source)
 	}
 	if err != nil {
 		return fmt.Errorf("save extraction: %w", err)

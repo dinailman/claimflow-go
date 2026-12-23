@@ -67,9 +67,6 @@ type caseView struct {
 	Calls   []store.LLMCall
 	// CostMicroUSD totals the estimated cost of Calls.
 	CostMicroUSD int64
-	// Source says where a replayed or simulated extraction came from. It is empty for a
-	// live one.
-	Source string
 	// Reasons is the fixed list to choose a reason from, or nil when free text is allowed.
 	Reasons []string
 	// Decided is set once a reviewer has decided, from the audit history.
@@ -125,9 +122,6 @@ func (p *Pages) buildCase(r *http.Request, id string, form formView) (caseView, 
 	}
 	for _, call := range calls {
 		v.CostMicroUSD += call.CostMicroUSD
-		if call.Provider == "recorded" || call.Provider == "simulated" {
-			v.Source = callLabel(call)
-		}
 	}
 	if p.demo != nil {
 		v.Reasons = demo.Reasons

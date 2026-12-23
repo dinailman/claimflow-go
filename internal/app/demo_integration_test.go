@@ -515,3 +515,32 @@ func TestDemoRefusesToStartWithRecordingsOfAnotherModel(t *testing.T) {
 		t.Errorf("want a refusal that names the configured model, got %v", err)
 	}
 }
+
+const recordedLabel = "Replayed, recorded from gemini-3.5-flash-lite on 2026-12-18"
+
+func TestAReplayedExtractionSaysSoInTheCase(t *testing.T) {
+	app := demo(t, nil)
+
+	c := runSample(t, app, "damage")
+
+	if c.Extraction == nil || c.Extraction.Source != recordedLabel {
+		t.Errorf("want the extraction labelled %q, got %+v", recordedLabel, c.Extraction)
+	}
+}
+
+// The usage row of a replayed call is saved on its own, and may be lost. The label must
+// not be lost with it, or a recorded answer would look like a confident live one.
+func TestAReplayedExtractionKeepsItsLabelWhenItsUsageIsNotSaved(t *testing.T) {
+	app := demo(t, nil)
+	if _, err := app.DB.Owner.Exec(t.Context(), `REVOKE INSERT ON llm_calls FROM claimflow_app`); err != nil {
+		t.Fatal(err)
+	}
+
+	c := runSample(t, app, "damage")
+
+	if c.Extraction == nil || c.Extraction.Source != recordedLabel {
+		t.Errorf("want the extraction labelled %q, got %+v", recordedLabel, c.Extraction)
+	}
+	p := browse(t, app, "/cases/"+c.ID, nil, nil)
+	p.mustContain(t, recordedLabel, "No model requests are recorded")
+}

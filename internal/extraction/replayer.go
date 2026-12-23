@@ -73,6 +73,11 @@ func (r *Replayer) Recording(report string) (Recording, bool) {
 	return rec, ok
 }
 
+// RecordedSource is how an answer taken from a recording is described wherever it is shown.
+func RecordedSource(model string, at time.Time) string {
+	return "Replayed, recorded from " + model + " on " + at.UTC().Format(time.DateOnly)
+}
+
 // read returns what a call about the report would be recorded as, or nil if no call was
 // replayed.
 func (r *Replayer) read(report string) (triage.Claims, *store.LLMCall, error) {
@@ -91,6 +96,7 @@ func (r *Replayer) read(report string) (triage.Claims, *store.LLMCall, error) {
 	if _, isFailure := errors.AsType[*Failure](err); err != nil && !isFailure {
 		return triage.Claims{}, nil, backoff.Permanent(err) // stale or damaged, so no call was replayed
 	}
+	claims.Source = RecordedSource(rec.Model, rec.RecordedAt)
 	recordedAt := rec.RecordedAt
 	return claims, &store.LLMCall{
 		Provider: providerRecorded, Model: rec.Model, Outcome: call.Outcome,

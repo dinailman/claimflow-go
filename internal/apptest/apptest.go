@@ -153,6 +153,8 @@ type Extraction struct {
 	QuotedClause  string  `json:"quoted_clause"`
 	QuoteVerified bool    `json:"quote_verified"`
 	Confidence    float64 `json:"confidence"`
+	// Source says where the answer came from when no live model gave it.
+	Source string `json:"source"`
 }
 
 // AuditEvent is one entry of a case's audit history.

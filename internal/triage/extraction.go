@@ -32,6 +32,9 @@ type Claims struct {
 	Category     string
 	QuotedClause string
 	Confidence   float64
+	// Source says where the claims came from when no live model gave them, such as a
+	// recorded answer. It is empty for a live answer.
+	Source string
 }
 
 // Extraction is the checked reading of an exception report. If FailureReason is set, the
@@ -43,6 +46,7 @@ type Extraction struct {
 	QuotedClause  string   `json:"quoted_clause"`
 	QuoteVerified bool     `json:"quote_verified"`
 	Confidence    float64  `json:"confidence"`
+	Source        string   `json:"source,omitempty"` // as in Claims
 }
 
 // extraction checks the claims against the report. It returns nil only when there is
@@ -63,19 +67,20 @@ func checkClaims(report string, claims Claims) *Extraction {
 	category := Category(claims.Category)
 	switch {
 	case !category.known():
-		return &Extraction{FailureReason: "The extractor returned an unknown dispute category."}
+		return &Extraction{FailureReason: "The extractor returned an unknown dispute category.", Source: claims.Source}
 	// Written so that NaN, for which every comparison is false, fails too.
 	case !(claims.Confidence >= 0 && claims.Confidence <= 1):
-		return &Extraction{FailureReason: "The extractor returned a confidence outside 0 to 1."}
+		return &Extraction{FailureReason: "The extractor returned a confidence outside 0 to 1.", Source: claims.Source}
 	// PostgreSQL cannot store either, so saving would fail and leave the case stuck.
 	case !utf8.ValidString(claims.QuotedClause) || strings.ContainsRune(claims.QuotedClause, 0):
-		return &Extraction{FailureReason: "The extractor returned a quoted clause that is not valid text."}
+		return &Extraction{FailureReason: "The extractor returned a quoted clause that is not valid text.", Source: claims.Source}
 	}
 	return &Extraction{
 		Category:      category,
 		QuotedClause:  claims.QuotedClause,
 		QuoteVerified: quoteAppears(report, claims.QuotedClause),
 		Confidence:    claims.Confidence,
+		Source:        claims.Source,
 	}
 }
 
