@@ -459,3 +459,29 @@ func TestDemoDecisionFormOffersOnlyTheListedReasons(t *testing.T) {
 	}
 	browse(t, app, "/cases/"+id, session, nil).mustContain(t, "Disputed", "Agreed with the carrier by phone")
 }
+
+// A reason off the list is only worth mentioning once the case can be decided at all;
+// otherwise the visitor would correct the reason only to be told the case is gone or decided.
+func TestDemoNamesTheCaseProblemBeforeTheReason(t *testing.T) {
+	app := demo(t, nil)
+	session := app.LogIn("ana")
+	decided := runSample(t, app, "damage").ID
+	if status := app.Decide(session, decided, "dispute", ""); status != http.StatusOK {
+		t.Fatalf("want the first decision accepted, got %d", status)
+	}
+	const ownWords = "My own words"
+
+	if status := app.Decide(session, decided, "approve", ownWords); status != http.StatusConflict {
+		t.Errorf("API, decided case: want 409, got %d", status)
+	}
+	if status := app.Decide(session, unknownCase, "approve", ownWords); status != http.StatusNotFound {
+		t.Errorf("API, unknown case: want 404, got %d", status)
+	}
+	form := url.Values{"decision": {"approve"}, "reason": {ownWords}}
+	if p := browse(t, app, "/cases/"+decided+"/decision", session, form); p.status != http.StatusConflict {
+		t.Errorf("page, decided case: want 409, got %d", p.status)
+	}
+	if p := browse(t, app, "/cases/"+unknownCase+"/decision", session, form); p.status != http.StatusNotFound {
+		t.Errorf("page, unknown case: want 404, got %d", p.status)
+	}
+}

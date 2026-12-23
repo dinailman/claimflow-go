@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -40,9 +41,10 @@ type InvalidDecisionError struct{ Field, Problem string }
 func (e InvalidDecisionError) Error() string { return e.Field + ": " + e.Problem }
 
 // Decide records the final decision on a triaged case and returns the case's new status.
-// It returns ErrUnknownCase, ErrNotTriaged, ErrAlreadyDecided or an InvalidDecisionError
-// if the case cannot be decided this way.
-func (s *Store) Decide(ctx context.Context, caseID string, by Reviewer, decision Decision, reason string) (Status, error) {
+// A reason, when given, must be one of allowedReasons unless that is nil. It returns
+// ErrUnknownCase, ErrNotTriaged, ErrAlreadyDecided or an InvalidDecisionError if the case
+// cannot be decided this way, in that order of precedence.
+func (s *Store) Decide(ctx context.Context, caseID string, by Reviewer, decision Decision, reason string, allowedReasons []string) (Status, error) {
 	id, err := parseCaseID(caseID)
 	if err != nil {
 		return "", err
@@ -87,6 +89,9 @@ func (s *Store) Decide(ctx context.Context, caseID string, by Reviewer, decision
 			return ErrNotTriaged
 		}
 
+		if allowedReasons != nil && reason != "" && !slices.Contains(allowedReasons, reason) {
+			return InvalidDecisionError{"reason", "must be one of the listed reasons: " + strings.Join(allowedReasons, "; ")}
+		}
 		follows := string(decision) == string(recommendation)
 		if !follows && reason == "" {
 			return InvalidDecisionError{"reason", "is required unless you follow an approve or dispute recommendation"}

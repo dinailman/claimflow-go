@@ -184,10 +184,11 @@ func (p *Pages) decide(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	form := formView{Reason: r.PostFormValue("reason"), Problems: map[string]string{}}
-	err = p.demo.CheckReason(form.Reason)
-	if err == nil {
-		_, err = p.store.Decide(r.Context(), id, reviewer, store.Decision(r.PostFormValue("decision")), form.Reason)
+	var reasons []string
+	if p.demo != nil {
+		reasons = demo.Reasons
 	}
+	_, err = p.store.Decide(r.Context(), id, reviewer, store.Decision(r.PostFormValue("decision")), form.Reason, reasons)
 
 	status := http.StatusOK
 	alreadyDecided := errors.Is(err, store.ErrAlreadyDecided)

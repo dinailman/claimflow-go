@@ -3,7 +3,6 @@ package api
 import (
 	"errors"
 	"net/http"
-	"strings"
 
 	"github.com/dinailman/claimflow-go/internal/auth"
 	"github.com/dinailman/claimflow-go/internal/demo"
@@ -33,15 +32,11 @@ func (a *API) decideCase(w http.ResponseWriter, r *http.Request) {
 	if !a.readBody(w, r, &req) {
 		return
 	}
-	if err := a.Demo.CheckReason(req.Reason); err != nil {
-		invalid, _ := errors.AsType[store.InvalidDecisionError](err)
-		a.writeJSON(w, http.StatusUnprocessableEntity, errorBody{
-			Error:  "the decision is not valid",
-			Fields: map[string]string{invalid.Field: invalid.Problem + " (" + strings.Join(demo.Reasons, "; ") + ")"},
-		})
-		return
+	var reasons []string
+	if a.Demo != nil {
+		reasons = demo.Reasons
 	}
-	status, err := a.Store.Decide(r.Context(), r.PathValue("id"), reviewer, req.Decision, req.Reason)
+	status, err := a.Store.Decide(r.Context(), r.PathValue("id"), reviewer, req.Decision, req.Reason, reasons)
 	if err == nil {
 		a.writeJSON(w, http.StatusOK, decideResponse{Status: status})
 		return

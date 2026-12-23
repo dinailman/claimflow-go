@@ -10,7 +10,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"strings"
 	"time"
 
 	"github.com/dinailman/claimflow-go/evals"
@@ -192,21 +191,6 @@ func (d *Demo) Run(ctx context.Context, sampleID, client string) (string, error)
 	}
 	d.wake()
 	return caseID, nil
-}
-
-// CheckReason refuses a reason that is not on the list. An empty one passes here: whether
-// a reason is needed depends on the case, and the decision itself decides that.
-func (d *Demo) CheckReason(reason string) error {
-	reason = strings.TrimSpace(reason)
-	if d == nil || reason == "" {
-		return nil
-	}
-	for _, r := range Reasons {
-		if r == reason {
-			return nil
-		}
-	}
-	return store.InvalidDecisionError{Field: "reason", Problem: "must be one of the listed reasons in the demo"}
 }
 
 func nextUTCMidnight(now time.Time) time.Time {
